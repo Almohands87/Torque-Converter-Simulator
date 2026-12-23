@@ -101,7 +101,7 @@ textarea{padding:10px;font-family:Barlow,system-ui,sans-serif;resize:vertical;mi
 .meter{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
 .meter i{display:block;height:100%}
 #pwO{background:var(--tur)}#pwH{background:var(--atf)}
-.ck{margin-top:12px}.ck p{margin:-2px 0 0;font-size:15px;line-height:1.35;display:block}.ck p.bad{color:var(--atf)}.ck a{white-space:nowrap}
+.ck{margin-top:12px}.ck p{margin:-2px 0 0;font-size:15px;line-height:1.35;display:block}.ck p.bad{color:var(--atf)}.ck a{white-space:nowrap}.ck button{font:inherit;color:inherit;background:none;border:0;padding:6px 0;margin:-6px 0 -6px 12px;text-decoration:underline;text-underline-offset:2px;white-space:nowrap;cursor:pointer}.ck button[hidden]{display:none}
 .phase{padding:12px 14px;background:var(--panel);border-radius:14px;min-height:128px}
 .phase b{font-size:20px;line-height:1.2;display:flex;align-items:center}
 .phase .step{font-size:13.5px;color:var(--mute)}
@@ -279,7 +279,7 @@ a{color:inherit;text-underline-offset:2px}
   <div class="pow" id="pow">
     <p><span id="pwA"></span><span id="pwB"></span></p>
     <div class="meter" role="img" aria-label="Share of engine power reaching the gearbox"><i id="pwO"></i><i id="pwH"></i></div>
-    <div class="ck"><div class="sl"><label for="ck">Air cooler</label><output id="ock" for="ck"></output><input type="range" id="ck" min="0" max="40" step="1"></div><p><span id="ckN"></span> <a href="#cool">Size it</a></p></div>
+    <div class="ck"><div class="sl"><label for="ck">Air cooler</label><output id="ock" for="ck"></output><input type="range" id="ck" min="0" max="40" step="1"></div><p><span id="ckN"></span> <a href="#cool">Size it</a><button id="ckB" type="button" aria-label="Put the cooler back beside the converter" hidden>Put it back</button></p></div>
   </div>
   <div class="phase" id="phase">
     <b><i class="d" id="phC"></i><span id="phT">Torque multiplication</span></b><span class="step" id="phS"></span>

@@ -33,6 +33,15 @@ for(const e of [0,0.4,1])for(const n of [4,14,28])for(const tilt of [-0.4,0.27,0
   if(hit)covered++;}
 return [views,covered];}"""
 
+# Everything the cooler can be set to, as the page shows it.
+COOLER = """()=>{const q=i=>document.getElementById(i),on=i=>q(i).getAttribute('aria-pressed')==='true';
+return JSON.stringify([q('ck').value,q('cn').value,q('ca').value,on('fOn'),on('rOn'),!q('ckB').hidden]);}"""
+SET = """([id,v])=>{const e=document.getElementById(id);e.value=v;for(const t of ['input','change'])e.dispatchEvent(new Event(t,{bubbles:true}));}"""
+# A spot on a slider's track well away from its knob, and its value.
+SPOT = """id=>{const e=document.getElementById(id);e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect(),q=(e.value-e.min)/(e.max-e.min);
+return [r.left+r.width*(q<0.5?0.8:0.2),r.top+r.height/2,e.value];}"""
+VALUE = "id=>document.getElementById(id).value"
+
 failed = []
 
 
@@ -79,6 +88,15 @@ async def centre(page):
     return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
 
 
+async def swipe(cdp, page, x, y, dx, dy):
+    await cdp.send("Input.dispatchTouchEvent", {"type": "touchStart", "touchPoints": [{"x": x, "y": y}]})
+    for i in range(1, 9):
+        await cdp.send("Input.dispatchTouchEvent", {"type": "touchMove", "touchPoints": [{"x": x + dx * i / 8, "y": y + dy * i / 8}]})
+        await page.wait_for_timeout(16)
+    await cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd", "touchPoints": []})
+    await page.wait_for_timeout(120)
+
+
 async def main():
     async with async_playwright() as p:
         browser, page, errors = await open_page(p, 1280, 900)
@@ -104,6 +122,25 @@ async def main():
         await page.wait_for_timeout(900)
         await page.evaluate("document.querySelector('#stage').scrollIntoView()")
         await page.evaluate("__run(.6)")
+        for setting in (["ck", 27], ["ca", 31]):
+            await page.evaluate(SET, setting)
+        for button in ("#fOff", "#rOff"):
+            await page.evaluate("s=>document.querySelector(s).click()", button)
+        await page.evaluate("__run(.3)")
+        before, lost = await page.evaluate(COOLER), []
+        for change in (["D", 240], ["at", -55], ["Tpk", 500], ["eng", "v8"], ["vm", 1900], ["pull", 85]):
+            await page.evaluate(SET, change)
+            if await page.evaluate(COOLER) != before:
+                lost.append(change[0])
+        for button in ("[data-p=race]", "[data-p=stock]", "[data-s=stall]", "[data-s=cruise]", "#uU", "#uM", "#vcut", "#v3d", "#bView"):
+            await page.evaluate("s=>document.querySelector(s).click()", button)
+            await page.evaluate("__run(.2)")
+            if button != "#vcut" and await page.evaluate(COOLER) != before:
+                lost.append(button)
+        check("the cooler keeps its settings when anything else changes", not lost, ", ".join(lost) or before)
+        await page.evaluate("__run(1.5)")
+        await page.evaluate(SET, ["ck", 14])
+        await page.evaluate("__run(.6)")
         x3, y3 = await centre(page)
         check("it stays there after a reload", abs(x3 - left[0]) < 4 and abs(y3 - left[1]) < 4, f"left at {left[0]:.0f}, {left[1]:.0f}, found at {x3:.0f}, {y3:.0f}")
         await page.mouse.dblclick(x3, y3)
@@ -115,6 +152,20 @@ async def main():
 
         browser, page, errors = await open_page(p, 390, 844, phone=True)
         check("no sideways scroll on a phone screen", not await page.evaluate("document.documentElement.scrollWidth>innerWidth"))
+        cdp = await page.context.new_cdp_session(page)
+        sliders = await page.evaluate("[...document.querySelectorAll('input[type=range]')].filter(e=>e.offsetParent).map(e=>e.id)")
+        changed, stuck = [], []
+        for name in sliders:
+            x, y, before = await page.evaluate(SPOT, name)
+            await swipe(cdp, page, x, y, 4, -140)
+            if await page.evaluate(VALUE, name) != before:
+                changed.append(name)
+            x, y, before = await page.evaluate(SPOT, name)
+            await swipe(cdp, page, x, y, 60, 3)
+            if await page.evaluate(VALUE, name) == before:
+                stuck.append(name)
+        check("scrolling over a slider does not change it", not changed, ", ".join(changed) or f"{len(sliders)} sliders")
+        check("dragging along a slider does", not stuck, ", ".join(stuck) or f"{len(sliders)} sliders")
         check("no errors on a phone screen", not errors, "; ".join(errors[:2]))
         await browser.close()
 

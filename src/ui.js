@@ -17,10 +17,10 @@ const SCEN={stall:{brake:true,lockReq:false,target:9999,load:0,slow:false},pull:
 let goal=null;const CAM=['yaw','pit','zoom','e','fk','cut'];
 function camGo(q){if(!V3)return;const h=V3.home;goal={yaw:q.yaw??h.yaw,pit:q.pit??h.pit,zoom:q.zoom??1,e:q.e??h.e,fk:q.fk??0,cut:q.cut??0,part:q.part||null};}
 function camTick(dt){if(!goal||!V3)return;const v=V3.view,k=1-Math.exp(-dt*4.5);let off=0;for(const a of CAM){v[a]+=(goal[a]-v[a])*k;off=Math.max(off,Math.abs(goal[a]-v[a]));}if(goal.part)v.fx=OFF[goal.part]*v.e;if(off<0.002){for(const a of CAM)v[a]=goal[a];goal=null;}pullUI();wake=4;}
-function pullUI(){if(!V3)return;const p=$('pull');p.value=Math.round(V3.view.e*100);paint(p);const v=V3.view,h=V3.home;$('bView').hidden=view!=='3d'||(Math.abs(v.yaw-h.yaw)+Math.abs(v.pit-h.pit)+Math.abs(v.zoom-1)+v.fk+v.cut<0.02&&!K.pos);}
+function pullUI(){if(!V3)return;const p=$('pull');p.value=Math.round(V3.view.e*100);paint(p);const v=V3.view,h=V3.home;$('bView').hidden=view!=='3d'||(Math.abs(v.yaw-h.yaw)+Math.abs(v.pit-h.pit)+Math.abs(v.zoom-1)+v.fk+v.cut<0.02);}
 function sync(){
   const r=$('rpm');r.max=E.red;S.target=clamp(S.target,700,E.red);r.value=S.target;paint(r);setP('bBrake',S.brake);setP('bLock',S.lockReq);setP('bSlow',S.slow);
-  $('loadN').textContent=LOADS[S.load].n;setP('v3d',view==='3d');setP('vcut',view==='cut');$('pullBox').hidden=view!=='3d';$('cGL').style.visibility=view==='3d'&&V3?'visible':'hidden';$('hint').hidden=view!=='3d'||!V3||!!tour;gripUI();$('bTour').textContent=tour?'Stop the tour':'Guided tour';$('bPause').textContent=S.paused?'Play':'Pause';pullUI();wake=4;}
+  $('loadN').textContent=LOADS[S.load].n;setP('v3d',view==='3d');setP('vcut',view==='cut');$('pullBox').hidden=view!=='3d';$('cGL').style.visibility=view==='3d'&&V3?'visible':'hidden';$('hint').hidden=view!=='3d'||!V3||!!tour||!!K.pos;gripUI();$('bTour').textContent=tour?'Stop the tour':'Guided tour';$('bPause').textContent=S.paused?'Play':'Pause';pullUI();wake=4;}
 function applyStep(){const st=TOUR[tour.i];S.play=null;Object.assign(S,st.set);if(view==='3d')camGo(st.cam);sync();ui();}
 function tourNext(){if(!tour)return;tour.i++;tour.t=0;if(tour.i>=TOUR.length)tourEnd();else applyStep();}
 function tourEnd(){if(!tour)return;tour=null;S.slow=false;camGo({});sync();ui();}
@@ -169,7 +169,7 @@ function bind(){
   $('bPause').onclick=()=>{S.paused=!S.paused;sync();};
   $('v3d').onclick=()=>{view='3d';if(!V3)load3D();sync();};$('vcut').onclick=()=>{view='cut';sync();};
   $('pull').addEventListener('input',e=>{if(!V3)return;goal=null;V3.view.e=e.target.value/100;V3.view.fk=V3.view.cut=0;paint(e.target);pullUI();wake=4;});
-  $('bView').onclick=()=>{const e=V3.view.e;K.pos=null;V3.coolDrop();camGo({e});keep();};
+  $('bView').onclick=()=>camGo({e:V3.view.e});
   $('bTour').onclick=()=>{if(tour){tourEnd();return;}tour={i:0,t:0};view='3d';applyStep();$('stage').scrollIntoView({behavior:'smooth',block:'start'});};$('tNext').onclick=tourNext;$('tStop').onclick=tourEnd;
   document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{user();Object.assign(S,SCEN[b.dataset.s]);if(b.dataset.s==='coast'&&S.wt*RPMK<1500){S.wt=S.we=2400/RPMK;}sync();});
   for(const k of Object.keys(LIM))$(k).addEventListener('input',e=>{D[k]=+e.target.value;rebuild(k!=='D');});
@@ -203,7 +203,7 @@ function bind(){
   const gr=$('grip');let gp=null;gr.addEventListener('pointerdown',e=>{if(!V3)return;gp=[e.clientX,e.clientY];gr.setPointerCapture(e.pointerId);gr.classList.add('on');goal=null;e.preventDefault();});
   gr.addEventListener('pointermove',e=>{if(!gp)return;V3.coolDrag(e.clientX-gp[0],e.clientY-gp[1]);gp=[e.clientX,e.clientY];$('hint').style.opacity=0;pullUI();wake=4;});
   const gu=()=>{if(!gp)return;gp=null;gr.classList.remove('on');V3.coolDrop();keep();wake=4;};gr.addEventListener('pointerup',gu);gr.addEventListener('pointercancel',gu);
-  gr.addEventListener('dblclick',()=>{K.pos=null;V3.coolDrop();pullUI();keep();wake=4;});
+  gr.ondblclick=$('ckB').onclick=()=>{K.pos=null;V3.coolDrop();gripUI();keep();wake=4;};
   gr.addEventListener('keydown',e=>{const d={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,-14],ArrowDown:[0,14]}[e.key];if(d&&V3){e.preventDefault();V3.coolDrag(...d);V3.coolDrop();pullUI();keep();wake=4;}});
   // turn, pinch and keys on the 3D view
   const el=$('cHero'),pt=new Map();let pin=0;
@@ -214,6 +214,13 @@ function bind(){
   el.addEventListener('wheel',e=>{if(!e.ctrlKey||!V3||view!=='3d')return;e.preventDefault();V3.view.zoom=clamp(V3.view.zoom*Math.exp(-e.deltaY*0.01),0.7,4);pullUI();wake=4;},{passive:false});
   el.addEventListener('keydown',e=>{if(!V3||view!=='3d')return;const k={ArrowLeft:[-0.12,0,1],ArrowRight:[0.12,0,1],ArrowUp:[0,0.1,1],ArrowDown:[0,-0.1,1],'+':[0,0,1.12],'=':[0,0,1.12],'-':[0,0,0.89]}[e.key];if(!k)return;e.preventDefault();goal=null;const v=V3.view;v.yaw+=k[0];v.pit=clamp(v.pit+k[1],-1.3,1.3);v.zoom=clamp(v.zoom*k[2],0.7,4);pullUI();wake=4;});
 }
+/* A finger scrolling the page across a slider must not change it: on touch, a slider answers to a sideways drag or a tap only */
+let touch=null;const onSlider=(type,fn)=>addEventListener(type,fn,true),slideTo=(el,v)=>{if(el.value===v)return;el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));};
+onSlider('pointerdown',e=>{const el=e.target;touch=e.pointerType!=='mouse'&&el.matches&&el.matches('input[type=range]')?{el,id:e.pointerId,x:e.clientX,y:e.clientY,was:el.value,tapped:null,drag:false}:null;});
+onSlider('pointermove',e=>{if(touch&&e.pointerId===touch.id){const dx=Math.abs(e.clientX-touch.x),dy=Math.abs(e.clientY-touch.y);if(dx>6&&dx>dy)touch.drag=true;}});
+onSlider('input',e=>{if(!touch||touch.drag||e.target!==touch.el)return;touch.tapped=touch.el.value;touch.el.value=touch.was;e.stopImmediatePropagation();}); // not decided yet: hold the old value
+onSlider('pointerup',e=>{if(!touch||e.pointerId!==touch.id)return;const q=touch;touch=null;if(!q.drag&&q.tapped!==null)slideTo(q.el,q.tapped);});
+onSlider('pointercancel',e=>{if(!touch||e.pointerId!==touch.id)return;const q=touch;touch=null;slideTo(q.el,q.was);}); // the browser took the finger for scrolling
 function flash(id,t){const b=$(id),o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=o;},1600);}
 
 /* ---------- 15. Start ---------- */

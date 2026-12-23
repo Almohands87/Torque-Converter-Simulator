@@ -56,7 +56,7 @@ function heatBadge(ctx,c,big){ // the heat the cooler is throwing off, written o
   const x=clamp(p[0]-w/2,3,c.w-w-3),y=p[1]-h+7;ctx.fillStyle=v>0.04?rgba(C.atf,1):C.mute;ctx.strokeStyle=C.bg;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,h/2);ctx.fill();ctx.stroke();ctx.fillStyle=C.dark?'#121417':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x+w/2,y+h/2+0.5);
 }
 function gripUI(){ // a handle laid over the cooler, so a finger or the mouse can grab it anywhere
-  const g=$('grip'),on=view==='3d'&&V3&&K.n>0;g.hidden=!on;if(!on)return;const b=V3.coolBox(),w=Math.max(44,b[2]-b[0]+10),h=Math.max(44,b[3]-b[1]+10);g.style.width=w+'px';g.style.height=h+'px';g.style.transform=`translate(${(b[0]+b[2]-w)/2}px,${(b[1]+b[3]-h)/2}px)`;}
+  const g=$('grip'),on=!!(view==='3d'&&V3&&K.n>0);$('ckB').hidden=!(on&&K.pos);g.hidden=!on;if(!on)return;const b=V3.coolBox(),w=Math.max(44,b[2]-b[0]+10),h=Math.max(44,b[3]-b[1]+10);g.style.width=w+'px';g.style.height=h+'px';g.style.transform=`translate(${(b[0]+b[2]-w)/2}px,${(b[1]+b[3]-h)/2}px)`;}
 function drawHero(c){
   if(view==='3d'&&V3){V3.render();c.ctx.clearRect(0,0,c.w,c.h);labels3D(c);gripUI();if(V3.busy())wake=3;}
   else{drawCut(c);if(view==='3d')tag(c.ctx,c.w/2,c.h-17,'Loading the 3D model',null,'center',c);}
