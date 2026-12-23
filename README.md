@@ -1,14 +1,16 @@
 # Torque Converter Simulator
 
+**[Open the simulator](https://almohands87.github.io/Torque-Converter-Simulator/)**
+
 A torque converter you can turn, pull apart and size for your own engine, in one HTML file. Set the engine speed, brake and load, and watch the impeller, turbine, stator and fluid respond from stall to lock-up.
 
-![The simulator showing a pulled-apart 3D converter, an oil cooler giving off heat, and the live readings](docs/screenshot.png)
+[![The simulator showing a pulled-apart 3D converter, an oil cooler giving off heat, and the live readings](docs/screenshot.png)](https://almohands87.github.io/Torque-Converter-Simulator/)
 
 ## Open it
 
-Download `index.html` and open it in a browser. There is nothing to install.
+Go to [almohands87.github.io/Torque-Converter-Simulator](https://almohands87.github.io/Torque-Converter-Simulator/) on a computer or a phone. There is nothing to install.
 
-The page loads its 3D library and fonts from the internet. Without a connection it shows the flat section drawing instead of the 3D model.
+To keep your own copy, download `index.html` and open it in a browser. The page loads its 3D library and fonts from the internet. Without a connection it shows the flat section drawing instead of the 3D model.
 
 ## What it does
 
@@ -28,6 +30,8 @@ The page is built from the files in `src/`. Edit those, not `index.html`, then r
 ```
 python3 build.py
 ```
+
+The website updates by itself a few minutes after a change reaches the `main` branch.
 
 | File | What it holds |
 |---|---|
