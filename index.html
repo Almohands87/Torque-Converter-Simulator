@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torque Converter Simulator</title>
+<meta name="claude:search" content="Interactive torque converter simulator with a 3D model you can turn and pull apart: cover, lock-up clutch, turbine, stator, impeller and moving fluid. Set engine speed, brake, load and lock-up; size a converter by diameter, blade count and blade angle; draw or paste an engine torque curve to get stall speed and K-factor; compare two converters on a quarter-mile launch with a time slip and rpm datalog; size a transmission cooler from fluid temperatures; and see how the stator multiplies torque.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE   everyday learning tool with an engineer's precision
+   IDEA    a workshop cutaway model that runs: colour-coded parts, red fluid circulating
+   PICTURE the converter itself in 3D, turning, cut open and pulled apart by the viewer
+   COLOUR  white paper / graphite at night; amber impeller, cobalt turbine, teal stator, violet lock-up, red fluid
+   TYPE    Barlow Semi Condensed for titles, labels and figures + Barlow for text
+   LAYOUT  laptop: model left, drive controls and gauges right; phone: title, model, gauges, drive bar fixed at the bottom */
+:root{--bg:#fff;--ink:#16181c;--mute:#5c6370;--line:#dfe2e7;--panel:#f4f5f7;--imp:#c47800;--tur:#1f57d6;--sta:#0b8f7f;--lock:#7a4bd1;--atf:#d4183c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121417;--ink:#eceef2;--mute:#a2a9b5;--line:#2c3037;--panel:#1b1e23;--imp:#cf8418;--tur:#5b8cff;--sta:#17a893;--lock:#9576ec;--atf:#ff5a72;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121417;--ink:#eceef2;--mute:#a2a9b5;--line:#2c3037;--panel:#1b1e23;--imp:#cf8418;--tur:#5b8cff;--sta:#17a893;--lock:#9576ec;--atf:#ff5a72;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.btn,legend,label,output,select,.tile b,.res b,.phase b,.now b,.slip,.pow b,.sl span,figcaption b{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(25px,2.8vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h3{font-size:20px;line-height:1.2;margin:0 0 4px;font-weight:700}
+p{margin:0 0 10px}
+section{padding-block:clamp(24px,3.4vw,48px)}
+section+section{border-top:1px solid var(--line)}
+.intro{max-width:74ch;color:var(--mute);margin-bottom:16px}
+.cap{font-size:15px;color:var(--mute);line-height:1.45}
+.fig{position:relative}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+i.d{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px;flex:none}
+/* controls */
+.btn{font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--mute)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.hdl:focus-visible,canvas:focus-visible{outline:2px solid var(--tur);outline-offset:2px}
+.btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#bBrake[aria-pressed=true]{background:var(--atf);border-color:var(--atf);color:#fff}
+#bLock[aria-pressed=true]{background:var(--lock);border-color:var(--lock);color:#fff}
+.btn.primary{background:var(--tur);border-color:var(--tur);color:#fff}
+:root[data-theme=dark] .btn.primary{color:#0b1020}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14.5px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+.seg .btn{border:0;min-height:38px;border-radius:8px;padding:0 12px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:0;cursor:pointer;touch-action:pan-y;--p:30%;--c:var(--ink)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--bg);border:3px solid var(--c);margin-top:-10px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--c)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--bg);border:3px solid var(--c)}
+select,textarea{font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;width:100%}
+select{min-height:44px;padding:0 10px;font-weight:600}
+textarea{padding:10px;font-family:Barlow,system-ui,sans-serif;resize:vertical;min-height:104px}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin-top:2px}
+.sl label,.sl>span{font-size:15px;font-weight:600;color:var(--mute)}
+.sl output{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl input,.sl select,.sl .seg{grid-column:1/-1;--c:var(--cc,var(--ink))}
+.sl .seg{margin-top:4px}.sl .seg .btn{flex:1}
+/* first screen */
+.head{padding-top:clamp(16px,2.6vw,32px);padding-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
+.head>div:first-child{flex:1 1 420px}
+.lede{font-size:17px;color:var(--mute);max-width:66ch;margin:6px 0 0}
+.sim{padding-top:4px;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);grid-template-areas:'stage drive' 'stage tiles' 'stage pow' 'stage phase';grid-template-rows:auto auto auto 1fr;column-gap:22px;row-gap:12px}
+.stage{grid-area:stage;display:flex;flex-direction:column;gap:8px}
+.drive{grid-area:drive}.tiles{grid-area:tiles}.pow{grid-area:pow}.phase{grid-area:phase}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pull{display:flex;align-items:center;gap:10px;flex:1 1 180px;max-width:290px;font-size:15px;font-weight:600;color:var(--mute);white-space:nowrap}
+.pull input{--c:var(--ink)}
+.bar .end{margin-left:auto;display:flex;gap:8px}
+.hero{flex:1 1 auto;min-height:430px;border-radius:14px;background:radial-gradient(120% 90% at 50% 38%,var(--bg) 0%,var(--panel) 70%);border:1px solid var(--line);overflow:hidden}
+#cHero{cursor:grab}#cHero:active{cursor:grabbing}
+.hint{position:absolute;left:14px;bottom:10px;margin:0;font-size:14px;color:var(--mute);pointer-events:none;transition:opacity .4s}
+.grip{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;cursor:move;touch-action:none;border-radius:8px}
+.grip svg{position:absolute;right:-11px;bottom:-11px;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line);fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.grip:hover svg,.grip.on svg{background:var(--ink);stroke:var(--bg);border-color:var(--ink)}.grip:hover,.grip.on{outline:1.5px dashed var(--mute);outline-offset:2px}.grip:focus-visible{outline:2px solid var(--tur);outline-offset:3px}
+.chips{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips span{font-weight:600;color:var(--mute);font-size:15px;flex:none}
+.chips .btn{flex:none}
+.drive{display:grid;gap:8px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.rpm-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rpm-row label{font-size:17px;font-weight:600}
+.rpm-val{font-family:"Barlow Semi Condensed",sans-serif;font-size:17px;white-space:nowrap}
+.rpm-val b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.lim{font-size:13.5px;line-height:1.2;color:var(--atf);min-height:16px;margin:-8px 0 -4px;text-align:right}
+#rpm{--c:var(--imp);height:40px}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ctl .btn{padding:0 4px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tile{background:var(--bg);padding:8px 12px 9px}
+.tile span,.tile small{display:block;font-size:13.5px;color:var(--mute);line-height:1.25}
+.tile b{display:block;font-size:24px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile b i{font-style:normal;font-size:14px;font-weight:600;color:var(--mute);margin-left:3px}
+.tile.hot b{color:var(--atf)}
+.pow p{margin:0 0 5px;font-size:15px;line-height:1.3;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}
+.pow p b{font-weight:700}
+.meter{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
+.meter i{display:block;height:100%}
+#pwO{background:var(--tur)}#pwH{background:var(--atf)}
+.ck{margin-top:12px}.ck p{margin:-2px 0 0;font-size:15px;line-height:1.35;display:block}.ck p.bad{color:var(--atf)}.ck a{white-space:nowrap}
+.phase{padding:12px 14px;background:var(--panel);border-radius:14px;min-height:128px}
+.phase b{font-size:20px;line-height:1.2;display:flex;align-items:center}
+.phase .step{font-size:13.5px;color:var(--mute)}
+.phase p{margin:4px 0 0;font-size:15.5px;line-height:1.45}
+.tour-btns{display:flex;gap:8px;margin-top:8px}
+[hidden]{display:none!important}
+/* sizing lab */
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.tools>span{font-weight:600;color:var(--mute)}
+.tools .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools select{width:auto;min-height:40px;font-size:15px}
+.tools .end label{font-size:15px;font-weight:600;color:var(--mute)}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:sticky;top:12px}
+fieldset{margin:0;border:1px solid var(--line);border-radius:14px;padding:4px 14px 12px}
+fieldset.wide{grid-column:1/-1}
+legend{font-size:17px;font-weight:700;padding:0 6px;margin-left:-6px;display:flex;align-items:center}
+fieldset p{font-size:14.5px;line-height:1.4;color:var(--mute);margin:2px 0 0}
+.big output{font-size:22px}
+.inch{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mute);margin:-4px 2px 4px;line-height:1.2}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+summary{cursor:pointer;font-weight:600;font-size:15px;min-height:36px;display:flex;align-items:center}
+summary::before{content:"+";margin-right:8px;font-weight:700}
+details[open] summary::before{content:"–"}
+details .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.eng2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:end}.eng2+p{margin-top:6px}
+.res{display:grid;grid-template-columns:1.15fr repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.res div{background:var(--bg);padding:8px 12px}
+.res span,.res small{display:block;font-size:13.5px;color:var(--mute);line-height:1.2}
+.res b{display:block;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.res .key b{font-size:30px;line-height:1.05}
+.stall{height:380px}
+.hdl{position:absolute;width:36px;height:44px;margin:-22px 0 0 -18px;padding:0;border:0;background:transparent;cursor:ns-resize;touch-action:none;border-radius:10px}
+.hdl::after{content:"";position:absolute;left:50%;top:50%;box-sizing:border-box;width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border-radius:50%;background:var(--bg);border:3px solid var(--imp)}
+.hdl:hover::after,.hdl.on::after{background:var(--imp)}
+.fit{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:10px 0 18px}
+.fit p{flex:1 1 300px;margin:0}
+.cur{height:360px}
+/* launch */
+.lau-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.car{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.car .btnrow{grid-column:1/-1;margin-top:14px}
+.car .btnrow p{font-size:17px;margin:0 0 14px;max-width:62ch}
+.slip{background:var(--panel);border-radius:4px;padding:16px 18px 14px;position:relative;border:1px solid var(--line)}
+.slip table{width:100%;border-collapse:collapse;font-size:17px;font-variant-numeric:tabular-nums}
+.slip th,.slip td{padding:3.5px 0;text-align:right;white-space:nowrap}
+.slip th:first-child,.slip td:first-child{text-align:left;color:var(--mute);font-weight:500;font-size:16px}
+.slip thead th{font-size:15px;line-height:1.2;color:var(--mute);font-weight:600;padding-bottom:8px;white-space:normal;vertical-align:bottom;border-bottom:1.5px dashed var(--line)}
+.slip thead b{display:block;color:var(--ink);font-size:18px}
+.slip .win{font-weight:700}
+.slip .et td{font-size:21px;font-weight:700}
+.slip .sep td{border-top:1.5px dashed var(--line);padding-top:9px}
+.slip .sep0 td{padding-bottom:8px}
+.log{height:340px;margin-top:20px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;color:var(--mute);margin:8px 0 0}
+.leg span{display:inline-flex;align-items:center}
+.leg i{width:20px;height:0;border-top:3px solid var(--c);margin-right:7px}
+.leg i.dash{border-top-style:dashed}.leg i.box{height:12px;border:0;background:color-mix(in srgb,var(--c) 22%,transparent)}
+/* cooling */
+.cool-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(18px,3vw,36px);align-items:start}
+.lead{font-size:18px;line-height:1.5;max-width:78ch;margin-bottom:18px}
+.coolset{display:grid;gap:10px}
+.coolset .sub{font-size:15px;color:var(--mute);margin:-4px 0 4px;line-height:1.4}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px}
+.heatbar{display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px;background:var(--line);margin-top:6px}
+.heatbar i{display:block;height:100%}#hA{background:var(--ink)}#hR{background:var(--mute)}#hB{background:color-mix(in srgb,var(--mute) 45%,var(--bg))}#hF{background:var(--atf)}
+.hleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px;font-size:15px;color:var(--mute)}
+.hleg span{display:flex;align-items:center}.hleg b{margin-left:auto;color:var(--ink);font-family:"Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.coolset .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.ht{height:360px}
+.need{margin-top:12px}
+.need table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;font-family:"Barlow Semi Condensed",sans-serif}
+.need th{text-align:left;font-weight:600;font-size:16px;line-height:1.2;padding:4px 6px}
+.need thead th{color:var(--mute);font-size:15px;vertical-align:bottom}.need thead th:first-child,.need tbody th{width:22%}
+.need th small,.cell small{display:block;font-size:13.5px;font-weight:500;color:var(--mute);line-height:1.25}
+.need td{padding:0}
+.cell{width:100%;min-height:56px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:left}
+button.cell{cursor:pointer}button.cell:hover{border-color:var(--mute)}button.cell:focus-visible{outline:2px solid var(--tur);outline-offset:2px}
+.cell b{font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cell.ok{background:var(--panel);border-color:var(--mute)}
+.cell.no{border-style:dashed}.cell.no b{color:var(--atf);font-size:18px}
+.need .me th{font-weight:700}
+/* stator */
+.how-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.cas{height:480px;border-radius:14px;background:var(--panel);overflow:hidden}
+.bal{font-size:16px;margin:0;padding:12px 14px;border-radius:14px;background:var(--panel);line-height:1.5}
+.bal b{font-family:"Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.now b{font-size:22px;display:flex;align-items:center;line-height:1.2;margin-bottom:6px}
+.now p{font-size:16px}
+.clutch{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px}
+.clu{width:150px;height:150px}
+.clutch p{font-size:15.5px;margin:0;line-height:1.45}
+.ride{margin-top:30px}
+.nose-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:12px}
+figure{margin:0}
+.nz{height:220px;border-radius:14px;background:var(--panel);overflow:hidden}
+figcaption{font-size:15.5px;line-height:1.45;margin-top:10px}
+figcaption b{display:flex;align-items:center;font-size:18px;margin-bottom:2px}
+.foot{padding-block:26px 44px;color:var(--mute);font-size:15px;border-top:1px solid var(--line)}
+.foot h3{color:var(--ink);font-size:18px}
+.foot div{columns:2;column-gap:40px}
+.foot p{break-inside:avoid}
+a{color:inherit;text-underline-offset:2px}
+@media (max-width:1060px){.res{grid-template-columns:repeat(3,minmax(0,1fr))}.res div:nth-child(5){grid-column:span 2}}
+@media (max-width:899px){
+  .sim{grid-template-columns:minmax(0,1fr);grid-template-areas:'stage' 'tiles' 'pow' 'phase';grid-template-rows:none}
+  .hero{min-height:0;height:clamp(270px,62vw,460px);flex:none}
+  .drive{grid-area:auto;position:fixed;left:0;right:0;bottom:0;z-index:30;border-radius:16px 16px 0 0;border-width:1px 0 0;gap:2px;padding:8px max(14px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px rgba(0,0,0,.12)}
+  .rpm-val b{font-size:26px}
+  .lim{position:absolute;top:-22px;right:12px;background:var(--bg);border-radius:6px 6px 0 0;padding:2px 8px;min-height:0}
+  .lim:empty{display:none}
+  body{padding-bottom:146px}
+  .lab-grid,.how-grid,.lau-grid,.cool-grid{grid-template-columns:minmax(0,1fr)}
+  .parts{position:static}
+  .lab-out{display:contents}
+  .lab-grid{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .res{position:sticky;top:0;z-index:5;order:-1;margin:0;box-shadow:0 6px 14px rgba(0,0,0,.08)}
+  .fit,.cap{margin-block:0}
+  .foot div{columns:1}
+}
+@media (max-width:600px){
+  .parts,.eng2,.car,.nose-grid{grid-template-columns:minmax(0,1fr)}
+  .res div:nth-child(n+4){display:none}
+  .tile{padding:8px 9px}.tile b{font-size:21px}.tile b i{font-size:12.5px}
+  .res div{padding:7px 9px}.res .key b,.res b{font-size:21px;line-height:1.2}
+  .tools .end{margin-left:0;width:100%}.tools .end select{flex:1 1 200px}
+  .pull{max-width:none}
+  .cas{height:440px}.stall{height:330px}.log{height:300px}.cur{height:340px}
+  .nose{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center}.nz{height:150px}figcaption{margin:0;font-size:15px}
+  .clutch{grid-template-columns:120px minmax(0,1fr)}.clu{width:120px;height:120px}
+  .slip{padding:14px}.slip table{font-size:16px}.big-only{display:none}
+  .hint{left:auto;right:14px}.ht{height:320px}.lead{font-size:17px}.need table{border-spacing:3px}.need th{font-size:14px;padding:2px}.need thead th{font-size:13.5px}.cell{padding:6px;min-height:52px}.cell b{font-size:18px}.cell.no b{font-size:15px}.cell small,.need th small{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap head">
+  <div>
+    <h1>Torque converter simulator</h1>
+    <p class="lede">Set the engine speed and watch the fluid drive the turbine. Then size a converter for your own engine and launch it.</p>
+  </div>
+  <div class="seg" role="group" aria-label="Units"><button class="btn" id="uM" aria-pressed="true">N·m, kW, kg</button><button class="btn" id="uU" aria-pressed="false">lb·ft, hp, lb</button></div>
+</header>
+
+<section class="wrap sim" id="sim">
+  <div class="stage" id="stage">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="View"><button class="btn" id="v3d" aria-pressed="true">3D model</button><button class="btn" id="vcut" aria-pressed="false">Section</button></div>
+      <label class="pull" id="pullBox" for="pull">Pull apart<input type="range" id="pull" min="0" max="100" step="1" value="85"></label>
+      <div class="end"><button class="btn sm" id="bView" hidden>Reset view</button><button class="btn sm" id="bPause">Pause</button><button class="btn sm primary" id="bTour">Guided tour</button></div>
+    </div>
+    <div class="fig hero"><canvas id="cGL" aria-hidden="true"></canvas><canvas id="cHero" tabindex="0" role="img" aria-label="Animated torque converter. In the 3D view, drag or use the arrow keys to turn it."></canvas><button class="grip" id="grip" type="button" title="Drag to move the cooler" aria-label="Air cooler. Drag or use the arrow keys to move it, double-click to put it back." hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3"/></svg></button><p class="hint" id="hint">Drag to turn it<span class="big-only"><br>Drag the cooler to move it</span></p></div>
+    <div class="chips"><span>Try</span><button class="btn sm" data-s="stall">Stall test</button><button class="btn sm" data-s="pull">Pull away</button><button class="btn sm" data-s="cruise">Cruise</button><button class="btn sm" data-s="lock">Lock-up</button><button class="btn sm" data-s="coast">Lift off</button></div>
+  </div>
+  <div class="drive" id="drive">
+    <div class="rpm-row"><label for="rpm">Engine speed</label><span class="rpm-val"><b id="rpmAct">2,200</b> rpm</span></div>
+    <input type="range" id="rpm" min="700" max="6500" step="10" value="2200">
+    <p class="lim" id="rpmLim"></p>
+    <div class="ctl">
+      <button class="btn" id="bBrake" aria-pressed="false">Brake</button>
+      <button class="btn" id="bLock" aria-pressed="false">Lock-up</button>
+      <button class="btn" id="bLoad" aria-label="Load on the car, press to change"><span id="loadN">Towing</span></button>
+      <button class="btn" id="bSlow" aria-pressed="false">Slow-mo</button>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile"><span>Impeller</span><b id="gNe">0<i>rpm</i></b><small id="gTe"></small></div>
+    <div class="tile"><span>Turbine</span><b id="gNt">0<i>rpm</i></b><small id="gTt"></small></div>
+    <div class="tile"><span>Slip</span><b id="gSl">0%</b><small id="gSr"></small></div>
+    <div class="tile"><span>Torque ratio</span><b id="gTr">×1.00</b><small id="gTm"></small></div>
+    <div class="tile"><span>Stator</span><b id="gSt">Locked</b><small id="gSs"></small></div>
+    <div class="tile" id="tTemp"><span>Fluid</span><b id="gTp">90<i>°C</i></b><small id="gTs">normal</small></div>
+  </div>
+  <div class="pow" id="pow">
+    <p><span id="pwA"></span><span id="pwB"></span></p>
+    <div class="meter" role="img" aria-label="Share of engine power reaching the gearbox"><i id="pwO"></i><i id="pwH"></i></div>
+    <div class="ck"><div class="sl"><label for="ck">Air cooler</label><output id="ock" for="ck"></output><input type="range" id="ck" min="0" max="40" step="1"></div><p><span id="ckN"></span> <a href="#cool">Size it</a></p></div>
+  </div>
+  <div class="phase" id="phase">
+    <b><i class="d" id="phC"></i><span id="phT">Torque multiplication</span></b><span class="step" id="phS"></span>
+    <p id="phD"></p>
+    <div class="tour-btns" id="tourBtns" hidden><button class="btn sm" id="tNext">Next step</button><button class="btn sm" id="tStop">End tour</button></div>
+  </div>
+</section>
+
+<section class="wrap" id="lab">
+  <h2>Size it for your engine</h2>
+  <p class="intro">Stall speed belongs to the engine and the converter together. Change the size and blades, pick or draw a torque curve, and the whole page follows, 3D model included. Blade angles are measured from the flow direction: positive leans with the rotation, negative against it.</p>
+  <div class="tools"><span>Start from</span><button class="btn sm" data-p="stock">Stock</button><button class="btn sm" data-p="tow">Towing</button><button class="btn sm" data-p="street">Street stall</button><button class="btn sm" data-p="high">High stall</button><button class="btn sm" data-p="race">Race 8 in</button>
+    <div class="end"><label for="rival">Compare with</label><select id="rival"></select><button class="btn sm" id="bSave">Save design</button><button class="btn sm" id="bCopy">Copy spec</button></div>
+  </div>
+  <div class="lab-grid">
+    <div class="parts">
+      <fieldset class="wide big"><legend>Diameter</legend>
+        <div class="sl"><label for="D">Converter size</label><output id="oD" for="D"></output><input type="range" id="D" min="200" max="310" step="1"></div>
+        <div class="inch" aria-hidden="true"><span>8 in</span><span>9 in</span><span>10 in</span><span>11 in</span><span>12 in</span></div>
+        <p>The strongest lever. Torque capacity follows diameter to the fifth power, so a slightly smaller converter stalls a lot higher.</p>
+      </fieldset>
+      <fieldset style="--cc:var(--imp)"><legend><i class="d" style="--c:var(--imp)"></i>Impeller</legend>
+        <div class="sl"><label for="Zp">Blades</label><output id="oZp" for="Zp"></output><input type="range" id="Zp" min="12" max="40" step="1"></div>
+        <div class="sl"><label for="ap">Exit angle</label><output id="oap" for="ap"></output><input type="range" id="ap" min="-30" max="30" step="1"></div>
+        <p>Tips leaning back loosen the converter and add some torque multiplication.</p>
+      </fieldset>
+      <fieldset style="--cc:var(--tur)"><legend><i class="d" style="--c:var(--tur)"></i>Turbine</legend>
+        <div class="sl"><label for="Zt">Blades</label><output id="oZt" for="Zt"></output><input type="range" id="Zt" min="12" max="40" step="1"></div>
+        <div class="sl"><label for="at">Exit angle</label><output id="oat" for="at"></output><input type="range" id="at" min="-75" max="-35" step="1"></div>
+        <p>A sharper backward exit throws the fluid back harder: more multiplication.</p>
+      </fieldset>
+      <fieldset class="wide" style="--cc:var(--sta)"><legend><i class="d" style="--c:var(--sta)"></i>Stator</legend>
+        <div class="eng2"><div class="sl"><label for="Zs">Blades</label><output id="oZs" for="Zs"></output><input type="range" id="Zs" min="5" max="25" step="1"></div>
+        <div class="sl"><label for="as">Exit angle</label><output id="oas" for="as"></output><input type="range" id="as" min="10" max="65" step="1"></div></div>
+        <p>More angle multiplies torque more, but stalls higher and slips more at cruise.</p>
+      </fieldset>
+      <fieldset class="wide" style="--cc:var(--imp)"><legend><i class="d" style="--c:var(--imp)"></i>Engine</legend>
+        <div class="eng2"><div class="sl"><label for="eng">Torque curve</label><span></span><select id="eng"></select></div>
+        <div class="sl"><label for="Tpk">Peak torque</label><output id="oTpk" for="Tpk"></output><input type="range" id="Tpk" min="100" max="1200" step="5"></div></div>
+        <p id="engNote"></p>
+        <details id="dyno"><summary>Paste a dyno sheet</summary>
+          <label class="cap" for="dy">One line per point: rpm, then torque in <span id="dyU">N·m</span></label>
+          <textarea id="dy" spellcheck="false" placeholder="2000 310&#10;3000 355&#10;4000 372&#10;5000 360&#10;6000 318"></textarea>
+          <div class="row"><button class="btn sm" id="bDy">Use this curve</button><span class="cap" id="dyMsg" role="status"></span></div>
+        </details>
+      </fieldset>
+    </div>
+    <div class="lab-out">
+      <div class="res" id="res">
+        <div class="key"><span>Stall speed</span><b id="rSt">0</b><small>rpm</small></div>
+        <div><span>Stall ratio</span><b id="rTr">0</b><small>torque out ÷ in</small></div>
+        <div><span>K-factor</span><b id="rK">0</b><small id="rKu"></small></div>
+        <div><span>Coupling point</span><b id="rCp">0</b><small>speed ratio</small></div>
+        <div><span>Efficiency</span><b id="rPe">0</b><small>best point</small></div>
+      </div>
+      <div class="fig stall" id="stallBox"><canvas id="cStall" role="img" aria-label="Engine full-throttle torque against the torque the converter absorbs. They cross at the stall speed."></canvas></div>
+      <div class="fit"><p class="cap" id="stallCap"></p><button class="btn sm" id="bFit">Size it for this engine</button></div>
+      <div class="fig cur"><canvas id="cCur" role="img" aria-label="Torque ratio and efficiency against speed ratio, with the current operating point"></canvas></div>
+      <p class="cap" id="curD"></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="launch">
+  <h2 id="lauH">Launch it</h2>
+  <p class="intro">Full throttle over a quarter mile, two identical cars, only the converter differs. Shifts happen where the next gear pulls harder, there is no lock-up, and the clock starts after 1 ft of rollout, as on a strip.</p>
+  <div class="lau-grid">
+    <div class="car" style="--cc:var(--ink)">
+      <div class="sl"><label for="vm">Weight with driver</label><output id="ovm" for="vm"></output><input type="range" id="vm" min="700" max="2500" step="10"></div>
+      <div class="sl"><label for="vf">Final drive</label><output id="ovf" for="vf"></output><input type="range" id="vf" min="2.5" max="5.2" step="0.01"></div>
+      <div class="sl"><label for="vd">Tyre diameter</label><output id="ovd" for="vd"></output><input type="range" id="vd" min="22" max="33" step="0.5"></div>
+      <div class="sl"><label for="vr">Launch from</label><output id="ovr" for="vr"></output><input type="range" id="vr" min="800" max="6000" step="50"></div>
+      <div class="sl"><label for="vb">Gearbox</label><span></span><select id="vb"></select></div>
+      <div class="sl"><span id="tyL">Tyres, rear drive</span><span></span><div class="seg" role="group" aria-labelledby="tyL"><button class="btn" data-t="street">Street</button><button class="btn" data-t="radial">Drag radial</button><button class="btn" data-t="slick">Slick</button></div></div>
+      <div class="btnrow"><p id="lauD"></p><button class="btn primary" id="bPlay">Watch this launch in 3D</button></div>
+    </div>
+    <div class="slip" id="slip"></div>
+  </div>
+  <div class="fig log"><canvas id="cLog" role="img" aria-label="Datalog of the launch: engine and turbine rpm against time for both converters"></canvas></div>
+  <div class="leg"><span><i style="--c:var(--imp)"></i>Engine</span><span><i style="--c:var(--tur)"></i>Turbine</span><span><i class="box" style="--c:var(--atf)"></i>Slip, your design</span><span><i class="dash" style="--c:var(--mute)"></i><span id="legR">Compared converter</span></span></div>
+</section>
+
+<section class="wrap" id="cool">
+  <h2>Keep the fluid cool</h2>
+  <p class="lead" id="coolD"></p>
+  <div class="cool-grid">
+    <div class="coolset">
+      <div class="sl big"><label for="cn">Air cooler size</label><output id="ocn" for="cn"></output><input type="range" id="cn" min="0" max="40" step="1"></div>
+      <p class="sub" id="ocs"></p>
+      <div class="two">
+        <div class="sl"><span id="fL">Cooler fan</span><span></span><div class="seg" role="group" aria-labelledby="fL"><button class="btn" id="fOn">On</button><button class="btn" id="fOff">No fan</button></div></div>
+        <div class="sl"><span id="rL">Radiator tank</span><span></span><div class="seg" role="group" aria-labelledby="rL"><button class="btn" id="rOn">In use</button><button class="btn" id="rOff">Bypassed</button></div></div>
+      </div>
+      <div class="sl"><label for="ca">Outside air</label><output id="oca" for="ca"></output><input type="range" id="ca" min="0" max="55" step="1"></div>
+      <div class="heatbar" role="img" aria-label="Where the heat goes"><i id="hA"></i><i id="hR"></i><i id="hB"></i><i id="hF"></i></div>
+      <div class="hleg"><span><i class="d" style="--c:var(--ink)"></i>Air cooler<b id="hAt"></b></span><span><i class="d" style="--c:var(--mute)"></i>Radiator tank<b id="hRt"></b></span><span><i class="d" style="--c:color-mix(in srgb,var(--mute) 45%,var(--bg))"></i>Gearbox case<b id="hBt"></b></span><span><i class="d" style="--c:var(--atf)"></i>Heating the fluid<b id="hFt"></b></span></div>
+      <div class="row"><button class="btn sm" id="bSkip">Skip 5 minutes</button><button class="btn sm" id="bCold">Cool it down</button></div>
+    </div>
+    <div>
+      <div class="fig ht"><canvas id="cHeat" role="img" aria-label="Forecast of fluid temperature with and without the air cooler if nothing changes"></canvas></div>
+      <p class="cap" id="heatD" style="margin-top:8px"></p>
+    </div>
+  </div>
+  <div class="ride">
+    <h3>What size of cooler for which converter?</h3>
+    <p class="cap" id="needC"></p>
+    <div class="need" id="need"></div>
+    <p style="margin:12px 0 6px;font-size:17px" id="needL"></p>
+    <p class="cap" id="needN"></p>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2>How the stator works</h2>
+  <p class="intro">The fluid's loop, cut open and rolled out flat: out of the impeller at the top, through the turbine and the stator, and back into the impeller at the bottom. Every part spins to the right.</p>
+  <div class="how-grid">
+    <div>
+      <div class="fig cas"><canvas id="cCas" role="img" aria-label="Unrolled view of the impeller, turbine and stator blades with fluid moving through them, and the push on each row"></canvas></div>
+    </div>
+    <div>
+      <div class="now" id="now"><b><i class="d" id="howC"></i><span id="howT"></span></b><p id="howD"></p></div>
+      <p class="bal" id="bal"></p>
+      <div class="clutch">
+        <div class="fig clu"><canvas id="cClu" role="img" aria-label="One-way roller clutch in the stator hub"></canvas></div>
+        <p><b>One-way clutch.</b> Rollers sit in ramped pockets between the stator hub and a shaft fixed to the gearbox case. Pushed backward, they wedge tight (red). Pushed forward, they roll free.</p>
+      </div>
+    </div>
+  </div>
+  <div class="ride">
+    <h3>The same moment, seen from each blade</h3>
+    <p class="cap">A blade only feels the fluid's speed relative to itself. Here the camera rides on the blade, so the blade stands still and the fluid comes at it. The black arrow is the total push on the blade. The red patch is the side of its nose that the fluid hits. <span class="big-only">In the small triangle, u is the blade's speed, c the fluid's speed seen from outside, and w the speed the blade feels.</span></p>
+    <div class="nose-grid">
+      <figure class="nose"><div class="fig nz"><canvas id="cN0" role="img" aria-label="Fluid meeting a turbine blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--tur)"></i>Turbine blade</b><span id="nT0"></span></figcaption></figure>
+      <figure class="nose"><div class="fig nz"><canvas id="cN1" role="img" aria-label="Fluid meeting a stator blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--sta)"></i>Stator blade</b><span id="nT1"></span></figcaption></figure>
+      <figure class="nose"><div class="fig nz"><canvas id="cN2" role="img" aria-label="Fluid meeting an impeller blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--imp)"></i>Impeller blade</b><span id="nT2"></span></figcaption></figure>
+    </div>
+    <p class="cap" style="margin-top:14px" id="curveNote"></p>
+  </div>
+</section>
+
+<footer class="wrap foot">
+  <h3>About the model</h3>
+  <div>
+    <p>One-dimensional flow through the impeller, turbine and stator: Euler's turbine equation for each, with losses where the fluid meets the blades at the wrong angle, friction, and blade-count slip. The same kind of equations are used in <a href="https://arxiv.org/pdf/2305.15216">published converter models</a>.</p>
+    <p>Checked against published K-factors in rpm/√lb·ft: at 298 mm it gives 111, and GM's 298 mm converters are <a href="https://gnttype.org/techarea/transmission/converterterm.html">coded 110 to 142</a>. At 273 mm it gives 138, and Chrysler's 10.75 in converter is <a href="https://www.forabodiesonly.com/mopar/posts/1973641206/">quoted at 135</a>.</p>
+    <p>Two rules of thumb come from the trade: stall speed 500 to 700 rpm below the engine's torque peak for a performance build (<a href="https://sonnax.com/tech_resources/86-high-performance-converters-stall-speed-core-selection-and-more">Sonnax</a>), and 5 to 8% slip at the finish line (<a href="https://www.dragzine.com/?p=10640">Dragzine</a>).</p>
+    <p>Cooling follows the fluid from the converter through the radiator tank and the air cooler to the sump. The air cooler is fitted to <a href="https://images.carid.com/hayden/items/pdf/oil-cooler-product-information.pdf">Hayden's ratings</a> for 7 to 28 plates, given with the oil 100 °F hotter than the air; many shops quote bigger numbers for a bigger difference, so compare like with like. Limits: 149 °C <a href="https://miscpartsmanuals2.tpub.com/TM-9-2320-285-24-2/TM-9-2320-285-24-20111.htm">leaving the converter</a>, 121 °C <a href="https://community.goodsam.com/discussions/motorhomesforum-board/allison-transmission-3000/1147812">in the sump</a>, and a normal sump range of <a href="https://www.manualslib.com/manual/2788283/Prevost-H3-41.html?page=292">71 to 93 °C</a>. <a href="https://www.manualslib.com/manual/1584684/Toyota-Camry.html?page=130">Workshop manuals</a> keep a stall test to 5 seconds. Fluid life uses the common rule that it <a href="https://www.motor.com/magazine/pdfs/032003_11.pdf">halves every 20 °F</a>. In the 3D view the cooler is drawn at half its true size.</p>
+    <p>Engine curves, car and tyre grip are simplified examples. Expect the right trends and realistic sizes, not the exact numbers of one car or one converter. The animation runs roughly 100 to 200 times slower than the real thing so the blades stay visible.</p>
+  </div>
+</footer>
+
+<script>
+{
+'use strict';
+const DEG=Math.PI/180,TAU=Math.PI*2,HALF=Math.PI/2,RPMK=60/TAU;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sst=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};
+const $=id=>document.getElementById(id);
+const NF=new Intl.NumberFormat('en-US',{maximumFractionDigits:0});
+const f0=v=>NF.format(Math.round(v)),f1=v=>v.toFixed(1),f2=v=>v.toFixed(2);
+const rgba=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+const FONT='"Barlow Semi Condensed",Barlow,system-ui,sans-serif';
+/* ---------- 1. Converter model: Euler turbine equation per element + incidence and friction losses ---------- */
+const DEF={D:265,Zp:28,ap:0,Zt:30,at:-62,Zs:12,as:48};
+const CONV={
+  stock:{n:'Stock',...DEF},
+  tow:{n:'Tight, for towing',D:298,Zp:31,ap:6,Zt:32,at:-58,Zs:15,as:40},
+  street:{n:'Street stall',D:254,Zp:28,ap:-10,Zt:30,at:-64,Zs:12,as:52},
+  high:{n:'High stall',D:241,Zp:26,ap:-18,Zt:30,at:-66,Zs:11,as:56},
+  race:{n:'Race 8 in',D:203,Zp:26,ap:6,Zt:28,at:-60,Zs:13,as:46}
+};
+const D={...DEF};let G=null,MET=null;
+function solve(g,wp,wt,free,noShock){
+  const Rp=g.Rp,Rt=g.Rt,Rs=g.Rs,sig=g.sig,tp=g.tp,tt=g.tt,ts=g.ts,k=noShock?0:g.ksh;
+  const t0=sig*wp*Rp-wt*Rp,t1=tp-g.tti;let a0,a1,p0,p1,s0,s1;
+  if(!free){a0=sig*Rp*Rp*wp*(wp-wt)+Rt*Rt*wt*wt;a1=Rp*tp*(wp-wt)+Rt*tt*wt-Rs*ts*wp;p0=-wp*Rs;p1=ts-g.tpi;s0=wt*Rt;s1=tt-g.tsi;}
+  else{a0=(wp-wt)*(sig*Rp*Rp*wp-Rt*Rt*wt);a1=(wp-wt)*(Rp*tp-Rt*tt);p0=wt*Rt-wp*Rs;p1=tt-g.tpi;s0=0;s1=ts-g.tsi;}
+  const B2=g.fk+0.5*k*(p1*p1+t1*t1+s1*s1),B1=-a1+k*(p0*p1+t0*t1+s0*s1),B0=-a0+0.5*k*(p0*p0+t0*t0+s0*s0);
+  const disc=B1*B1-4*B2*B0;let v=disc>0?(-B1+Math.sqrt(disc))/(2*B2):0;if(!(v>0))v=0;
+  const cp=sig*wp*Rp+v*tp,ct=wt*Rt+v*tt,cs=free?ct*Rt/Rs:v*ts,ws=free?(cs-v*ts)/Rs:0,m=g.rho*g.A*v;
+  return {v,cp,ct,cs,ws,Tp:m*(Rp*cp-Rs*cs),Tt:m*(Rp*cp-Rt*ct),Ts:m*(Rt*ct-Rs*cs),free:!!free};
+}
+function design(p){ // every length scales with diameter, so torque capacity goes with D^5
+  const q=p.D/265,g={rho:860,A:0.0111*q*q,Rp:0.118*q,Rt:0.072*q,Rs:0.072*q,ksh:0.3,f0:2.4,...p};
+  g.sig=1-1.2/g.Zp;g.fk=g.f0*(1+((g.Zp+g.Zt+g.Zs)-70)/160);g.tp=Math.tan(g.ap*DEG);
+  g.tt=Math.tan(g.at*DEG);g.ts=Math.tan(g.as*DEG);g.tpi=0;g.tti=Math.tan(40*DEG);g.tsi=Math.tan(-50*DEG);
+  for(let i=0;i<4;i++){ // inlet angles matched to the flow at design points; deviation shrinks with blade count
+    const d1=solve(g,1,0.62,0,true),d0=solve(g,1,0.25,0,true);
+    g.tpi=(d1.cs-g.Rs)/d1.v;g.tti=(d1.cp-0.62*g.Rp)/d1.v;g.tsi=d0.ct/d0.v;
+    g.dt=Math.abs(g.at-Math.atan(g.tti)/DEG)/g.Zt;g.ds=Math.abs(g.as-Math.atan(g.tsi)/DEG)/g.Zs;
+    g.tt=Math.tan((g.at+g.dt)*DEG);g.ts=Math.tan((g.as-g.ds)*DEG);
+  }
+  return g;
+}
+function opF(g,wp,wt){ // drive: stator locked unless the fluid pushes it forward
+  if(wp<1e-3||wt>=wp*0.9995)return {v:0,cp:wp*g.Rp,ct:wt*g.Rt,cs:wt*g.Rs,ws:wp,Tp:0,Tt:0,Ts:0,free:true};
+  const r=solve(g,wp,Math.max(0,wt),0);
+  if(r.Ts>0){const f=solve(g,wp,Math.max(0,wt),1);if(f.ws>=0)return f;}
+  return r;
+}
+function fluid(g,wp,wt){
+  if(wt<=wp){const r=opF(g,wp,wt);r.drive=true;return r;}
+  const r=opF(g,wt,wp),T=r.Tp/1.6; // overrun: turbine pumps, lower capacity
+  return {v:-0.8*r.v,cp:wp*g.Rp,ct:wt*g.Rt,cs:wp*g.Rs,ws:0.8*wp,Tp:-T,Tt:-T,Ts:0,free:true,drive:false};
+}
+
+/* ---------- 2. Engine: full-throttle torque at 1,000 rpm steps from 1,000 to 8,000, N·m at the flywheel ---------- */
+const ENGS={
+  v6:{n:'V6, 3.5 L',red:6500,c:[248,309,328,340,328,296,240,170]},
+  turbo:{n:'Turbo four, 2.0 L',red:6500,c:[150,335,370,370,358,308,235,150]},
+  v8:{n:'V8, 6.2 L',red:6600,c:[405,480,520,560,570,528,440,300]},
+  big:{n:'Big-block, 9.4 L',red:6500,c:[600,760,850,900,880,785,640,430]}
+};
+const E={k:'v6',c:[...ENGS.v6.c],red:6500,pk:340};let SLP=null;
+const peakOf=c=>Math.max(...c);
+function engFit(){ // monotone cubic slopes (Fritsch-Carlson), so the curve never overshoots the dots
+  const y=E.c,n=y.length,d=[],m=new Array(n);for(let i=0;i<n-1;i++)d.push(y[i+1]-y[i]);
+  m[0]=d[0];m[n-1]=d[n-2];for(let i=1;i<n-1;i++)m[i]=d[i-1]*d[i]<=0?0:2*d[i-1]*d[i]/(d[i-1]+d[i]);
+  SLP=m;E.pk=peakOf(y);
+}
+function tFull(n){ // N·m at n rpm
+  if(n<=1000)return E.c[0]*(0.58+0.42*Math.pow(Math.max(0,n)/1000,1.3));
+  const q=Math.min(n,8000)/1000-1,i=Math.min(6,Math.floor(q)),t=q-i,a=E.c[i],b=E.c[i+1],u=t*t,w=u*t;
+  return Math.max(0,(2*w-3*u+1)*a+(w-2*u+t)*SLP[i]+(3*u-2*w)*b+(w-u)*SLP[i+1]);
+}
+const tMin=n=>-E.pk*(0.035+0.015*n/1000);
+function stallOf(K0){ // lowest speed at which the converter absorbs all the engine can make
+  let n=400;while(n<8000&&tFull(n)>(n/K0)**2)n+=20;
+  if(n>=8000)return 8000;let lo=n-20,hi=n;for(let i=0;i<20;i++){const m=(lo+hi)/2;if(tFull(m)>(m/K0)**2)lo=m;else hi=m;}return lo;
+}
+function metrics(g){
+  const w=2000/RPMK,cur=[];let srC=null,peak=0,peakSr=0;
+  for(let i=0;i<=100;i++){const sr=Math.min(i/100,0.996),r=opF(g,w,sr*w),tr=r.Tp>0?r.Tt/r.Tp:1;
+    cur.push([sr,tr,sr*tr,2000/Math.sqrt(Math.max(1e-6,r.Tp))]);if(srC===null&&r.free)srC=sr;if(!r.free&&sr*tr>peak){peak=sr*tr;peakSr=sr;}}
+  const r0=opF(g,w,0),K0=2000/Math.sqrt(r0.Tp);
+  return {cur,TR0:r0.Tt/r0.Tp,K0,srC:srC===null?1:srC,peak:Math.max(peak,srC===null?0:srC),peakSr,stall:stallOf(K0)};
+}
+
+/* ---------- 3. Drag launch: full throttle from the line, rear-wheel drive, no lock-up ---------- */
+const BOX={
+  a4:{n:'4L60-E, 4-speed',g:[3.06,1.63,1.00,0.70]},
+  th4:{n:'TH400, 3-speed',g:[2.48,1.48,1.00]},
+  pg:{n:'Powerglide, 2-speed',g:[1.76,1.00]},
+  a6:{n:'6L80, 6-speed',g:[4.03,2.36,1.53,1.15,0.85,0.67]},
+  a8:{n:'ZF 8HP, 8-speed',g:[4.71,3.14,2.10,1.67,1.29,1.00,0.84,0.67]}
+};
+const TYRE={street:{n:'Street',mu:1.1},radial:{n:'Drag radial',mu:1.6},slick:{n:'Slick',mu:2.3}};
+const V={m:1600,box:'a4',fd:3.42,dia:26,tyre:'street',rpm:2000};
+const FT=0.3048,MARKS=[['60 ft',60],['330 ft',330],['1/8 mile',660],['1,000 ft',1000],['1/4 mile',1320]];
+function pull(g,wt,ratio){ // steady full-throttle pull at this turbine speed: engine settles where the converter absorbs its torque
+  let lo=Math.max(wt,60),hi=(E.red-40)/RPMK;if(lo>=hi)return 0;
+  if(tFull(hi*RPMK)<fluid(g,hi,wt).Tp)for(let i=0;i<14;i++){const m=(lo+hi)/2;if(tFull(m*RPMK)>fluid(g,m,wt).Tp)lo=m;else hi=m;}
+  return fluid(g,hi,wt).Tt*ratio;
+}
+function launch(g,met){
+  const gs=BOX[V.box].g.filter(q=>q>0.95),r=V.dia*0.0254/2,mu=TYRE[V.tyre].mu,q=g.D/265,JE=0.17+0.13*q**5,eta=0.90,CdA=0.72,dt=0.002;
+  const n0=Math.min(V.rpm,met.stall);
+  let we=n0/RPMK,v=0,x=0,t=0,gi=0,ratio=gs[0]*V.fd,shift=0,from=ratio,ax=0,lag=Math.min(1,(n0/met.K0)**2/tFull(n0)),heat=0,since=0,look=0,t0=null,flash=0,knee=false,a0=0,lim=0;
+  const log=[],sp=[],kmh={},pts=[];let next=0,mi=0;
+  while(x<402.336&&t<40){
+    const wt=v*ratio/r,f=fluid(g,we,wt),ne=we*RPMK;
+    lag=Math.min(1,lag+dt/0.12);
+    const N=V.m*9.81*(0.5+0.22*clamp(ax/9.81,0,2)),Fmax=mu*N,Fd=f.Tt*ratio*eta/r,over=Fd/Fmax;
+    let Te=ne>E.red+150?tMin(ne):tMin(ne)+(tFull(ne)-tMin(ne))*lag;
+    if(over>0.9){const hold=f.Tp+JE*we*(Math.sqrt(0.985/over)-1)/0.06;if(hold<Te){if(hold<0.97*Te)lim+=dt;Te=Math.max(hold,tMin(ne));}} // the driver only feeds in what the tyres hold
+    const F=Math.min(Fd,Fmax),Meq=V.m*1.03+0.06*ratio*ratio/(r*r);
+    ax=(F-0.5*1.2*CdA*v*v-(v>0.05?0.014*V.m*9.81:0))/Meq;
+    const ae=(Te-f.Tp)/JE;if(t<dt*1.5)a0=Math.max(ae,60);if(ae>a0)a0=ae;
+    if(!knee){flash=Math.max(flash,ne);if(t>0.1&&ae<0.15*a0)knee=true;}
+    heat+=Math.max(0,f.Tp*we-f.Tt*wt)*dt;
+    we=Math.max(500/RPMK,we+ae*dt);v=Math.max(0,v+ax*dt);x+=v*dt;t+=dt;since+=dt;
+    if(shift>0){shift-=dt;const u=clamp(1-shift/0.16,0,1);ratio=lerp(from,gs[gi]*V.fd,u*u*(3-2*u));}
+    else if(gi<gs.length-1&&since>0.35&&ne>0.62*E.red&&t>=look){look=t+0.04;const next=gs[gi+1]*V.fd; // shift when the next gear pulls harder
+      if(pull(g,v*next/r,next)>pull(g,wt,ratio)){pts.push([t,ne]);from=ratio;gi++;shift=0.16;since=0;}}
+    if(t0===null&&x>=FT)t0=t; // the clock starts after about 1 ft of rollout, as on a strip
+    while(mi<MARKS.length&&x>=MARKS[mi][1]*FT){sp.push([t-t0,v*3.6]);mi++;}
+    if(!kmh.a&&v*3.6>=100)kmh.a=t-t0;if(!kmh.b&&v*3.6>=96.56)kmh.b=t-t0;
+    if(t>=next){log.push([t,ne,Math.min(wt*RPMK,99999),v*3.6,x,f.drive&&f.Tp>1?f.Tt/f.Tp:1,gi+1]);next+=0.02;}
+  }
+  const L=log[log.length-1];
+  if(n0>0.97*met.stall)flash=n0;
+  return {log,sp,t0,flash,n0,kmh:kmh.a,mph:kmh.b,slip:Math.max(0,1-L[2]/L[1]),heat:heat/1000,end:L,lim,gear:gi+1,shifts:pts,top:Math.max(...log.map(q=>q[1]))};
+}
+/* ---------- 4b. Fluid heat: converter -> radiator tank -> air cooler -> sump, and back to the converter ---------- */
+// temperatures in °C, heat in kW, conductances in kW/K
+const K={n:14,fan:true,rad:true,air:45,pos:null}; // plates in the air cooler, its fan, radiator tank in use, outside air, where the viewer put it (null: beside the converter)
+const LIMC=149,LIMS=121,OKS=93,NMAX=40,COOL=92;    // to-cooler limit, sump limit, top of the normal sump range, coolant
+const gpmOf=n=>clamp(0.6+0.65*n/1000,0.8,3);       // oil flow through the cooler, US gal/min
+const uaAir=(p,gpm,wind)=>p?0.0098*p**0.62*gpm**0.40*wind:0; // fitted to Hayden's 7 to 28 plate ratings, 1 to 5 gal/min
+const windOf=(kmh,fan)=>Math.max(fan?0.65:0.10,Math.min(1,(0.35*kmh/3.6/12.7)**0.6)); // share of the rated airflow effect
+const btuOf=p=>{const w=0.106*5;return w*(1-Math.exp(-uaAir(p,5,1)/w))*55.56*3412.14;}; // rating as Hayden states it: 5 gal/min, oil 100 °F over air
+function loopOf(n,kmh,k=K){const gpm=gpmOf(n),w=0.106*gpm,er=k.rad?1-Math.exp(-0.105*gpm**0.5/w):0,ea=1-Math.exp(-uaAir(k.n,gpm,windOf(kmh,k.fan))/w);return {w,er,ea,uc:0.012+0.0002*kmh};}
+const gearLoss=(out,n)=>0.6+0.03*out+0.15*(n/3000)**2; // pump, clutch drag and gears
+function settleT(q,qg,n,kmh,k=K){ // where the temperatures end up if nothing changes
+  const L=loopOf(n,kmh,k),b=(1-L.ea)*(1-L.er),g=(1-L.ea)*L.er*COOL+L.ea*k.air,s=(b*q+L.w*g+qg+L.uc*k.air)/(L.w*(1-b)+L.uc);return {s,c:s+q/L.w};
+}
+function heatStep(T,q,qg,n,kmh,dt,k=K,mc=1){ // T: {c converter out, s sump}; returns the heat each part takes
+  const L=loopOf(n,kmh,k),t1=T.c-L.er*(T.c-COOL),t2=t1-L.ea*(t1-k.air),o={rad:L.w*(T.c-t1),air:L.w*(t1-t2),box:L.uc*(T.s-k.air),hot:t1,back:t2,gpm:L.w/0.106};
+  T.c+=(q+L.w*(T.s-T.c))/(12.6*mc)*dt;T.s+=(L.w*(t2-T.s)+qg-o.box)/22*dt;o.fluid=q+qg-o.rad-o.air-o.box;return o;
+}
+// jobs used for sizing: what the turbine must deliver, and the road speed
+function engAt(g,wt,tl){let lo=Math.max(wt*1.0005,20),hi=900;for(let i=0;i<40;i++){const m=(lo+hi)/2;if(fluid(g,m,wt).Tt>tl)hi=m;else lo=m;}return hi;}
+function slipHeat(g,nt,tl){const wt=nt/RPMK,we=engAt(g,wt,tl),f=fluid(g,we,wt);return {q:(f.Tp*we-f.Tt*wt)/1000,out:f.Tt*wt/1000,n:we*RPMK};}
+const JOBS=[
+  {k:'town',n:'Traffic',kmh:15,f:(g)=>{const a=750/RPMK,i=fluid(g,a,0),m=slipHeat(g,900,80);return {q:0.45*i.Tp*a/1000+0.55*m.q,out:0.55*m.out,n:900};}},
+  {k:'road',n:'Highway',kmh:100,f:g=>slipHeat(g,2750,60)},
+  {k:'tow',n:'Towing uphill',kmh:50,f:g=>slipHeat(g,2000,180)},
+  {k:'drag',n:'Drag strip',kmh:5,max:80,f:(g,m)=>{const n=Math.min(V.rpm,m.stall),w=n/RPMK,stage=10*(n/m.K0)**2*w/1000,r=launch(g,m);return {q:(stage+r.heat)/600,out:2,n:900,kj:stage+r.heat};}}
+];
+function sizeOf(h,kmh,max=OKS,k=K){ // fewest plates that keep the sump at or below max
+  const qg=gearLoss(h.out,h.n),at=p=>settleT(h.q,qg,h.n,kmh,{...k,n:p});
+  for(let p=0;p<=NMAX;p++){const t=at(p);if(t.s<=max&&t.c<=LIMC)return {p,h,t};}
+  return {p:-1,h,t:at(NMAX)};
+}
+/* ---------- 4. Live simulation: engine governor, turbine and road load, stator clutch, lock-up clutch, fluid heat ---------- */
+const JT=2.6,TAUG=0.35;
+const LOADS=[{n:'Flat road',c:25},{n:'Uphill',c:140},{n:'Towing',c:260}];
+const S={we:2200/RPMK,wt:1200/RPMK,ws:0,target:2200,brake:false,lockReq:false,load:2,slow:false,paused:false,lam:0,locked:false,
+  Te:0,Tp:0,Tt:0,Tc:0,Ts:0,Tout:0,sr:0,tr:1,eff:0,heat:0,thr:0,held:true,free:false,drive:true,limited:false,v:0,cp:0,ct:0,cs:0,k:0.01,
+  aI:0,aT:0,aS:0,dash:0,uR:0.76};
+const TF={c:95,s:84},carKmh=nt=>nt/V.fd*Math.PI*V.dia*0.0254*60/1000; // fluid leaving the converter and in the sump, °C; road speed in a 1:1 gear
+function step(dt){
+  const L=LOADS[S.load],wT=S.target/RPMK,ne=S.we*RPMK,nt=S.wt*RPMK,srN=S.we>1?S.wt/S.we:0,JE=0.17+0.13*(D.D/265)**5,cut=E.red-100;
+  if(S.locked&&(!S.lockReq||S.brake||ne<1000||S.target<ne-300))S.locked=false;
+  const allow=S.lockReq&&!S.brake&&nt>1100&&ne>1050&&srN>0.8&&S.target>=ne-300;
+  S.lam=S.locked?1:allow?Math.min(1,S.lam+dt/0.6):Math.max(0,S.lam-dt/0.15);
+  const loadT=w=>L.c+7*(w*RPMK/1000)**2;let Te,TL,Tc=0,f;
+  if(S.locked){
+    TL=loadT(S.wt);const J=JE+JT;Te=clamp(TL+J*(wT-S.we)/TAUG,tMin(ne),tFull(ne));if(ne>cut)Te=Math.min(Te,0);
+    S.we=S.wt=Math.max(0,S.we+(Te-TL)/J*dt);Tc=Te-JE*(Te-TL)/J;
+    f={v:0,cp:S.wt*G.Rp,ct:S.wt*G.Rt,cs:S.wt*G.Rs,ws:S.we,Tp:0,Tt:0,Ts:0,free:true,drive:true};
+  }else{
+    f=fluid(G,S.we,S.wt);const cap=2*E.pk*S.lam;Tc=cap>0?cap*Math.tanh((S.we-S.wt)/4):0;
+    Te=clamp(f.Tp+Tc+JE*(wT-S.we)/TAUG,tMin(ne),tFull(ne));if(ne>cut)Te=Math.min(Te,0);
+    S.we=Math.max(500/RPMK,S.we+(Te-f.Tp-Tc)/JE*dt);
+    TL=loadT(S.wt);const drv=f.Tt+Tc;let wt=S.wt;
+    if(S.brake)wt=wt>0?Math.max(0,wt+(drv-TL-4000)/JT*dt):0;
+    else wt=(wt<=0&&drv<=TL)?0:Math.max(0,wt+(drv-TL)/JT*dt);
+    S.wt=wt;
+    if(S.lam>=1&&Math.abs(S.we-S.wt)<2.5){const w=(JE*S.we+JT*S.wt)/(JE+JT);S.we=S.wt=w;S.locked=true;}
+  }
+  settle(f,Te,Tc,dt);
+}
+function settle(f,Te,Tc,dt){ // everything the drawings and gauges read, from one operating point
+  const held=!S.locked&&f.drive&&!f.free;
+  if(held)S.ws=Math.max(0,S.ws-(S.ws*10+40)*dt);else S.ws+=((S.locked?S.we:f.ws)-S.ws)*Math.min(1,dt/0.35);
+  S.Te=Te;S.Tp=f.Tp;S.Tt=f.Tt;S.Tc=Tc;S.drive=f.drive;S.free=f.free;S.held=held&&S.ws<1;
+  S.sr=S.we>1?S.wt/S.we:0;S.v=f.v;S.cp=f.cp;S.ct=f.ct;S.cs=f.cs;
+  S.tr=S.locked?1:(f.drive&&f.Tp>0.5?f.Tt/f.Tp:1);S.Ts=held?f.Tt-f.Tp:0;S.Tout=S.locked?Tc:f.Tt+Tc;
+  const Pin=(f.Tp+Tc)*S.we;S.Pin=Math.max(0,Pin)/1000;
+  S.heat=S.locked?0:Math.max(0,f.Tp*S.we-f.Tt*S.wt+Tc*(S.we-S.wt))/1000;
+  S.eff=S.locked?1:(f.drive&&Pin>200?clamp((f.Tt+Tc)*S.wt/Pin,0,1):0);
+  const n=S.we*RPMK;S.thr=clamp((Te-tMin(n))/(tFull(n)-tMin(n)),0,1);
+  S.limited=S.target-n>80&&S.thr>0.985;
+  S.qg=gearLoss(Math.max(0,S.Tout*S.wt/1000),n);S.kmh=S.play&&S.play.q?S.play.q[3]:carKmh(S.wt*RPMK);
+  S.hb=heatStep(TF,S.heat,S.qg,n,S.kmh,dt,K,(D.D/265)**3);TF.c=Math.min(TF.c,300);TF.s=Math.min(TF.s,250);
+}
+function phase(){
+  const ne=S.we*RPMK,nt=S.wt*RPMK;
+  if(S.locked)return 'lock';if(S.lam>0.02)return 'engage';
+  if(!S.drive&&nt-ne>20)return 'coast';
+  if(nt<20)return ne>1150?'stall':'idle';
+  return S.free?'coupling':'mult';
+}
+/* ---------- 5. How fast the fluid turns at each station of its loop, seen from outside, rad/s ---------- */
+// rows: 0 impeller, 1 gap, 2 turbine, 3 gap, 4 stator, 5 gap; f is the way along the row, tb the blade's tangent, r the radius
+const RX=0.915,RI=0.555;
+function omAt(row,f,tb,r){
+  if(S.locked)return S.we;
+  if(S.v<0)return [S.we,(S.we+S.wt)/2,S.wt,(S.wt+S.we)/2,S.ws,S.we][row];
+  const vk=S.v*RX/G.Rp,q=1/(r*r),xI=S.cp/G.Rp*RX*RX*q,xT=S.ct/G.Rt*RI*RI*q,xS=S.cs/G.Rs*RI*RI*q;let b;
+  if(row===0){b=S.we+vk*tb/r;return f<0.14?lerp(xS,b,sst(f/0.14)):f>0.7?lerp(b,xI,sst((f-0.7)/0.3)):b;}
+  if(row===1)return xI;
+  if(row===2){b=S.wt+vk*tb/r;return f<0.12?lerp(xI,b,sst(f/0.12)):f>0.85?lerp(b,xT,sst((f-0.85)/0.15)):b;}
+  if(row===3)return xT;
+  if(row===4){b=S.ws+vk*tb/r;return f<0.15?lerp(xT,b,sst(f/0.15)):b;}
+  return xS;
+}
+/* ---------- 6. 3D converter in its real layout: cover, lock-up clutch, turbine, stator, impeller ---------- */
+// lengths are in units of the converter's radius; x runs from engine to gearbox, positive turning is clockwise seen from the engine
+const TOR={rc:0.72,a:0.30,b:0.28,kc:0.745,ka:0.10,kb:0.085};
+const shellPt=t=>[TOR.a*Math.cos(t),TOR.rc+TOR.b*Math.sin(t)],corePt=t=>[TOR.ka*Math.cos(t),TOR.kc+TOR.kb*Math.sin(t)];
+const ROW={imp:[-60*DEG,86*DEG],tur:[94*DEG,240*DEG]},STX=0.14,STR=[0.445,0.655];
+const OFF={cover:-1.12,piston:-0.74,tur:-0.38,sta:0.16,imp:0.80};
+function camber(a,b,H,n){const pts=[[0,0]];let x=0,y=0;for(let i=1;i<=n;i++){const ph=a+(b-a)*(i-0.5)/n;x+=Math.sin(ph);y+=Math.cos(ph);pts.push([x,y]);}const k=H/y;return pts.map(p=>[p[0]*k,p[1]*k]);}
+const naca=(t,T)=>5*T*(0.2969*Math.sqrt(t)-0.126*t-0.3516*t*t+0.2843*t*t*t-0.1015*t*t*t*t);
+function make3D(canvas){
+  const T=window.THREE;if(!T)return null;
+  let R;try{R=new T.WebGLRenderer({canvas,antialias:true,alpha:true});}catch(e){return null;}
+  R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.12;R.localClippingEnabled=true;R.setClearColor(0,0);
+  const scene=new T.Scene(),cam=new T.PerspectiveCamera(24,1.6,0.1,60);
+  // soft boxes for the metal to reflect
+  const room=new T.Scene();room.background=new T.Color(0.36,0.38,0.42);
+  for(const [w,h,x,y,z,i] of [[8,4,0,6,2,8],[2.5,7,-7,1,3,5],[2.5,7,7,2,2,5],[9,1.4,0,-5,4,1.6],[2.5,2.5,3,3,8,4]]){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(i,i,i),side:T.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);room.add(m);}
+  const pm=new T.PMREMGenerator(R);scene.environment=pm.fromScene(room,0.03).texture;
+  const sun=new T.DirectionalLight(0xffffff,1.5);sun.position.set(2,5,4);sun.layers.enable(1);scene.add(sun);
+  // two wedge-shaped windows that always face the viewer: A stays open, B closes as the parts are pulled out
+  const WA=[new T.Plane(),new T.Plane()],WB=[new T.Plane(),new T.Plane()],WC=[new T.Plane(),new T.Plane()],WI=[new T.Plane(),new T.Plane()]; // WI opens the impeller blades for close-ups of the stator
+  const setW=(W,c,h)=>{const u=c+h+HALF,l=c-h-HALF;W[0].normal.set(0,Math.cos(u),Math.sin(u));W[1].normal.set(0,Math.cos(l),Math.sin(l));};
+  const mats=[];
+  const mat=(key,f,o,W)=>{const m=new T.MeshStandardMaterial({metalness:0.55,roughness:0.36,side:T.DoubleSide,...o});if(W){m.clippingPlanes=W;m.clipIntersection=true;}mats.push([m,key,f]);return m;};
+  const M={
+    impS:mat('imp',0.92,{},WA),imp:mat('imp',1.06,{roughness:0.42},WI),impC:mat('imp',1.35,{metalness:0.15,roughness:0.6}),
+    turS:mat('tur',0.92,{},WB),tur:mat('tur',1.06,{roughness:0.42},WB),turC:mat('tur',1.35,{metalness:0.15,roughness:0.6}),
+    sta:mat('sta',1.05,{roughness:0.4}),lock:mat('lock',0.95,{},WB),lockC:mat('lock',1.35,{metalness:0.15,roughness:0.6}),lin:mat('lock',0.55,{metalness:0,roughness:0.85},WB),
+    steel:mat('steel',1.1,{metalness:0.75,roughness:0.3}),shaft:mat('tur',0.8,{metalness:0.75,roughness:0.28}),roll:mat('steel',1.3,{metalness:0.6,roughness:0.25}),dark:mat('steel',0.45,{metalness:0.6,roughness:0.5}),steelA:mat('steel',1.1,{metalness:0.75,roughness:0.3},WA),darkA:mat('steel',0.45,{metalness:0.6,roughness:0.5},WA),steelB:mat('steel',1.15,{metalness:0.75,roughness:0.3},WB),
+    staS:mat('sta',0.95,{},WC),staC:mat('sta',1.4,{metalness:0.15,roughness:0.6}),steelC:mat('steel',1.55,{metalness:0.15,roughness:0.6})
+  };
+  const P={},part=(k,W)=>{const g=new T.Group(),spin=new T.Group(),c1=new T.Group(),c2=new T.Group();g.add(spin,c1,c2);scene.add(g);return P[k]={g,spin,c1,c2,W};};
+  const thick=(pts,t)=>{const o=[],n=[];pts.forEach((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;o.push([p[0]-dy/l*t/2,p[1]+dx/l*t/2]);n.push([p[0]+dy/l*t/2,p[1]-dx/l*t/2]);});return o.concat(n.reverse());};
+  const ccw=q=>{let A=0;q.forEach((a,i)=>{const b=q[(i+1)%q.length];A+=a[0]*b[1]-b[0]*a[1];});return A<0?q.slice().reverse():q;};
+  const revolve=(q,N)=>{ // closed outline (x, radius) spun about the x axis, with sharp edges kept sharp
+    q=ccw(q);const n=q.length,sg=q.map((a,i)=>{const b=q[(i+1)%n],dx=b[0]-a[0],dr=b[1]-a[1],l=Math.hypot(dx,dr)||1;return [dr/l,-dx/l];}),pos=[],nor=[],idx=[];
+    const mix=(p,o)=>{if(p[0]*o[0]+p[1]*o[1]<0.75)return p;const x=p[0]+o[0],y=p[1]+o[1],l=Math.hypot(x,y);return [x/l,y/l];};
+    for(let i=0;i<n;i++){const a=q[i],b=q[(i+1)%n],na=mix(sg[i],sg[(i+n-1)%n]),nb=mix(sg[i],sg[(i+1)%n]),o=pos.length/3;
+      for(let j=0;j<=N;j++){const f=TAU*j/N,c=Math.cos(f),s=Math.sin(f);pos.push(a[0],a[1]*c,a[1]*s,b[0],b[1]*c,b[1]*s);nor.push(na[0],na[1]*c,na[1]*s,nb[0],nb[1]*c,nb[1]*s);}
+      for(let j=0;j<N;j++){const k=o+j*2;idx.push(k,k+1,k+3,k,k+3,k+2);}}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(idx);return g;};
+  const solid=(p,q,m,cap,N=84)=>{const me=new T.Mesh(revolve(q,N),m);p.spin.add(me);if(cap){const g=new T.ShapeGeometry(new T.Shape(ccw(q).map(v=>new T.Vector2(v[0],v[1]))));p.c1.add(new T.Mesh(g,cap));p.c2.add(new T.Mesh(g,cap));}return me;};
+  const rect=(x0,x1,r0,r1)=>[[x1,r1],[x0,r1],[x0,r0],[x1,r0]];
+  const ring=(p,geo,m,n,place)=>{const im=new T.InstancedMesh(geo,m,n),o=new T.Object3D();for(let i=0;i<n;i++){o.position.set(0,0,0);o.rotation.set(0,0,0);o.scale.set(1,1,1);place(o,TAU*i/n,i);o.updateMatrix();im.setMatrixAt(i,o.matrix);}im.frustumCulled=false;p.spin.add(im);return im;};
+  const at=(o,x,r,a)=>{o.position.set(x,r*Math.cos(a),r*Math.sin(a));o.rotation.x=a;};
+  const arc=(f,t0,t1,n,k)=>{const q=[];for(let i=0;i<=n;i++){const t=lerp(t0,t1,i/n),p=f(t);q.push(k?[p[0]*k,p[1]]:p);}return q;};
+  const cyl=(r,l,n=20)=>{const g=new T.CylinderGeometry(r,r,l,n);g.rotateZ(HALF);return g;};
+  // cover: bolted to the engine's flexplate, welded to the impeller
+  const cov=part('cover',WA);
+  solid(cov,thick([[-0.02,1.045],[-0.36,1.045],[-0.46,1.035],[-0.53,1.0],[-0.572,0.945],[-0.585,0.87],[-0.585,0.64],[-0.55,0.52],[-0.55,0.3],[-0.59,0.17],[-0.60,0.001]],0.036),M.impS,M.impC);
+  solid(cov,rect(-0.74,-0.60,0.001,0.09),M.steelA,M.steelC,40);
+  ring(cov,cyl(0.05,0.09),M.steelA,6,(o,a)=>at(o,-0.64,0.76,a));ring(cov,cyl(0.026,0.1,6),M.darkA,6,(o,a)=>at(o,-0.642,0.76,a));
+  // lock-up piston with friction lining and damper springs
+  const pis=part('piston',WB);
+  solid(pis,thick([[-0.40,0.17],[-0.40,0.27],[-0.43,0.36],[-0.43,0.70],[-0.452,0.76],[-0.452,0.95],[-0.41,0.955]],0.022),M.lock,M.lockC);
+  solid(pis,rect(-0.484,-0.463,0.77,0.93),M.lin,M.lockC);solid(pis,rect(-0.42,-0.33,0.135,0.18),M.lock,M.lockC);
+  class Coil extends T.Curve{getPoint(u){const a=(u-0.5)*0.72,q=u*TAU*8,r=0.55+0.043*Math.cos(q);return new T.Vector3(-0.355+0.043*Math.sin(q),r*Math.cos(a),r*Math.sin(a));}}
+  ring(pis,new T.TubeGeometry(new Coil(),72,0.011,5),M.steelB,6,(o,a)=>{o.rotation.x=a;});
+  // turbine: splined to the gearbox input shaft
+  const tur=part('tur',WB),inT=q=>q.map(p=>[p[0]*0.955,0.72+(p[1]-0.72)*0.965]);
+  solid(tur,thick(inT(arc(shellPt,ROW.tur[0]-0.02,ROW.tur[1],22)).concat([[-0.185,0.42],[-0.205,0.33],[-0.205,0.17]]),0.02),M.turS,M.turC);
+  solid(tur,thick(arc(corePt,92*DEG,250*DEG,12),0.012),M.turS,M.turC);
+  solid(tur,rect(-0.29,-0.14,0.105,0.175),M.turS,M.turC,48);ring(tur,cyl(0.014,0.03,8),M.steel,12,(o,a)=>at(o,-0.222,0.25,a));
+  // impeller: welded to the cover, its hub drives the gearbox oil pump
+  const imp=part('imp',WA);
+  solid(imp,thick([[-0.03,1.02],[0.0,1.02]].concat(arc(t=>{const p=shellPt(t);return [p[0]*1.05,0.72+(p[1]-0.72)*1.045];},84*DEG,ROW.imp[0],22),[[0.21,0.425],[0.245,0.345],[0.262,0.262]]),0.03),M.impS,M.impC);
+  solid(imp,rect(-0.045,0.0,1.03,1.062),M.impS,M.impC);
+  solid(imp,thick(arc(corePt,88*DEG,-70*DEG,12),0.012),M.impS,M.impC);
+  solid(imp,rect(0.25,0.78,0.232,0.268),M.impS,M.impC,64);ring(imp,new T.BoxGeometry(0.1,0.045,0.09),M.darkA,2,(o,a)=>at(o,0.755,0.25,a));
+  // stator hub, one-way clutch and the fixed shaft it stands on
+  const sta=part('sta',WC);
+  solid(sta,rect(-STX-0.005,STX+0.005,0.655,0.672),M.staS,M.staC);
+  {const N=10,sp=TAU/N*0.62,ri=0.232,rr=0.0265,sh=new T.Shape();sh.absarc(0,0,STR[0],0,TAU,false);
+    const h=[];for(let k=0;k<N;k++){const c0=TAU*k/N-sp/2;h.push([c0-0.03,ri+0.012]);for(let i=0;i<=8;i++)h.push([c0+i/8*sp,ri+2*rr*(1.3-0.4*i/8)]);h.push([c0+sp+0.03,ri+0.012]);}
+    sh.holes.push(new T.Path(h.map(([a,r])=>new T.Vector2(r*Math.cos(a),r*Math.sin(a)))));
+    const g=new T.ExtrudeGeometry(sh,{depth:2*STX,bevelEnabled:false,curveSegments:72});g.translate(0,0,-STX);g.applyMatrix4(new T.Matrix4().set(0,0,1,0,1,0,0,0,0,1,0,0,0,0,0,1));
+    sta.spin.add(new T.Mesh(g,M.sta));ring(sta,cyl(0.022,2*STX+0.012,14),M.dark,10,(o,a)=>at(o,0,0.372,a+0.31));
+    sta.roll=ring(sta,cyl(rr,2*STX-0.02,18),M.roll,N,(o,a)=>at(o,0,ri+rr,a-sp/2));sta.sp=sp;}
+  const fix=part('fix');const tube=solid(fix,rect(0,1,0.135,0.185),M.steel,null,56),race=solid(fix,rect(-STX+0.01,STX-0.01,0.18,0.232),M.steel,null,64);
+  const fl=new T.Group();fix.spin.add(fl);{const q={spin:fl};solid(q,rect(0,0.118,0.135,0.335),M.steel,null,72);ring(q,cyl(0.026,0.035,6),M.dark,6,(o,a)=>at(o,0.128,0.265,a));}
+  const sh=part('shaft'),rod=solid(sh,rect(0,1,0.001,0.098),M.shaft,null,48),spl=new T.Group();sh.spin.add(spl);ring({spin:spl},new T.BoxGeometry(0.34,0.02,0.02),M.shaft,14,(o,a)=>at(o,0,0.098,a));
+  // blades, rebuilt whenever the design changes
+  const sheet=(grid,nu,nv,th)=>{ // thin sheet with two faces and a rim; grid(i,j) gives [x, r, angle]
+    const pos=[],idx=[],v=(p,s)=>{const a=p[2]+s*th/2/p[1];pos.push(p[0],p[1]*Math.cos(a),p[1]*Math.sin(a));};
+    for(const s of [-1,1]){const o=pos.length/3;for(let i=0;i<=nu;i++)for(let j=0;j<=nv;j++)v(grid(i,j),s);
+      for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){const a=o+i*(nv+1)+j,b=a+nv+1;if(s>0)idx.push(a,b,b+1,a,b+1,a+1);else idx.push(a,b+1,b,a,a+1,b+1);}}
+    const rim=[];for(let i=0;i<=nu;i++)rim.push([i,0]);for(let j=1;j<=nv;j++)rim.push([nu,j]);for(let i=nu-1;i>=0;i--)rim.push([i,nv]);for(let j=nv-1;j>=0;j--)rim.push([0,j]);
+    for(let q=0;q<rim.length-1;q++){const o=pos.length/3,a=grid(...rim[q]),b=grid(...rim[q+1]);v(a,-1);v(a,1);v(b,-1);v(b,1);idx.push(o,o+1,o+3,o,o+3,o+2);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;};
+  // air cooler, at half its true scale: stacked plates coloured by temperature, a fan and two hoses.
+  // It stands beside the converter in the viewer's plane and faces the viewer, so it stays clear whichever way the model is turned.
+  const CS=0.5/132.5,CL=328*CS,CT=43*CS,TURN=0.40,ck=new T.Group(),ckB=new T.Group(),hz=new T.Group();ck.add(ckB);ck.rotation.order='YXZ';scene.add(ck,hz);let ckKey='',hzKey='',plates=null,fins=null,fan=null,tick=0;
+  const strip=(w,fn,rep)=>{const c=document.createElement('canvas');c.width=w;c.height=2;fn(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.encoding=T.sRGBEncoding;t.repeat.set(rep,1);return t;};
+  const bands=()=>strip(64,x=>{const g=x.createLinearGradient(0,0,64,0);g.addColorStop(0,'#fff');g.addColorStop(0.5,'#fff');g.addColorStop(0.62,'#9a9a9a');g.addColorStop(0.9,'#9a9a9a');g.addColorStop(1,'#fff');x.fillStyle=g;x.fillRect(0,0,64,2);},4);
+  const MC={fin:new T.MeshStandardMaterial({map:strip(16,x=>{x.fillStyle='#f4f5f6';x.fillRect(0,0,16,2);x.fillStyle='#6a6f78';x.fillRect(0,0,7,2);},6),metalness:0.45,roughness:0.5}),plate:new T.MeshStandardMaterial({metalness:0.4,roughness:0.42}),hot:new T.MeshStandardMaterial({map:bands(),roughness:0.5}),cold:new T.MeshStandardMaterial({map:bands(),roughness:0.5}),frame:mat('steel',0.5,{metalness:0.5,roughness:0.42}),blade:mat('steel',0.62,{metalness:0.2,roughness:0.5})};
+  const tcol=t=>{const s=[[40,[84,122,176]],[75,[132,140,152]],[98,[220,134,88]],[122,[224,64,52]],[155,[170,12,38]]];let i=0;while(i<s.length-2&&t>s[i+1][0])i++;const q=clamp((t-s[i][0])/(s[i+1][0]-s[i][0]),0,1);return s[i][1].map((v,j)=>lerp(v,s[i+1][1][j],q)/255);};
+  const cH=()=>(2+0.329*K.n)*25.4*CS;
+  function coolBuild(){
+    const H=cH(),key=K.n+'|'+K.fan;if(key===ckKey)return;ckKey=key;for(const o of [...ckB.children]){ckB.remove(o);o.traverse(q=>q.geometry&&q.geometry.dispose());}
+    const box=(w,h,d,m,x,y,z)=>{const q=new T.Mesh(new T.BoxGeometry(w,h,d),m);q.position.set(x,y,z);ckB.add(q);},w=(CL-0.08)/8,o=new T.Object3D();
+    fins=new T.InstancedMesh(new T.BoxGeometry(w,H-0.02,CT*0.84),MC.fin,8);for(let j=0;j<8;j++){o.position.set(-CL/2+0.04+w*(j+0.5),H/2,0);o.updateMatrix();fins.setMatrixAt(j,o.matrix);fins.setColorAt(j,new T.Color(1,1,1));}
+    fins.frustumCulled=false;ckB.add(fins);box(CL,0.024,CT*1.04,MC.frame,0,0.012,0);box(CL,0.024,CT*1.04,MC.frame,0,H-0.012,0);
+    for(const s of [-1,1]){box(0.07,H,CT*1.1,MC.frame,s*(CL/2-0.01),H/2,0);const c=new T.Mesh(new T.CylinderGeometry(0.043,0.043,0.08,14),M.steel);c.position.set(s*(CL/2-0.01),-0.035,0);ckB.add(c);}
+    plates=new T.InstancedMesh(new T.BoxGeometry(w,Math.min(0.014,(H-0.06)/K.n*0.5),CT),MC.plate,K.n*8);
+    for(let i=0;i<K.n;i++)for(let j=0;j<8;j++){o.position.set(-CL/2+0.04+w*(j+0.5),0.04+(H-0.08)*(K.n>1?i/(K.n-1):0.5),0);o.updateMatrix();plates.setMatrixAt(i*8+j,o.matrix);plates.setColorAt(i*8+j,new T.Color(1,1,1));}
+    plates.frustumCulled=false;ckB.add(plates);fan=null;tick=0;
+    if(K.fan){const r=clamp(H*0.46,0.10,0.42),f=new T.Group();f.position.set(0,H/2,CT/2+0.05);ckB.add(f);f.add(new T.Mesh(new T.TorusGeometry(r,0.015,8,44),MC.frame));fan=new T.Group();f.add(fan);const hb=new T.Mesh(new T.CylinderGeometry(r*0.24,r*0.24,0.05,20),MC.frame);hb.rotation.x=HALF;fan.add(hb);
+      for(let i=0;i<7;i++){const a=new T.Group(),b=new T.Mesh(new T.BoxGeometry(r*0.27,r*0.70,0.008),MC.blade);b.position.y=r*0.60;b.rotation.y=0.55;a.rotation.z=TAU*i/7;a.add(b);fan.add(a);}}
+    ckB.traverse(q=>q.layers.set(1));
+  }
+  // where it stands: [right, up] of its bottom centre in the plane through the model's origin that faces the viewer
+  const DISCS=[['cover',-0.6,0.97],['cover',-0.36,1.07],['cover',0,1.07],['tur',0,1.0],['imp',0,1.08],['imp',0.14,1.02],['imp',0.3,0.8]];
+  let PU=[2,0.4],tgt=1,swing=1,was=0,hs=-1,held=false,ease=1,fit=null,upx=0.01,cen=[0,0],half=[2,1.5];const HW=CL/2*Math.cos(TURN)+CT/2*Math.sin(TURN);
+  function dock(s,flat,xe){ // just past the converter's outline, on side s, with room for the hoses above the gearbox flange
+    const f=flat(xe+0.05,0,0),v0=clamp(f[1]+0.37*f[2]+0.34,-0.2,0.95),h=cH();let u=s*f[0]-0.45;
+    for(const [k,x,r] of DISCS)for(let i=0;i<28;i++){const a=TAU*i/28,p=flat(x+OFF[k]*view.e,r*Math.cos(a),r*Math.sin(a));if(p[1]>v0-0.14&&p[1]<v0+h+0.06)u=Math.max(u,s*p[0]);}
+    return [s*(u+0.42+0.32*Math.max(0,Math.abs(view.pit)-0.4)+HW),v0];}
+  function coolPlace(xe,rx,uy){
+    ck.visible=hz.visible=K.n>0;if(!K.n)return;coolBuild();
+    const P0=new T.Vector3().addScaledVector(rx,PU[0]).addScaledVector(uy,PU[1]),cp=cam.position,D0=dir.dot(cp)-dir.dot(P0),F=new T.Vector3(xe+0.05,0,0),wf=dir.dot(F),onto=(Q,w)=>Q.clone().sub(cp).multiplyScalar((dir.dot(cp)-w)/(dir.dot(cp)-dir.dot(Q))).add(cp); // same spot on the screen, at depth w
+    // keep it as deep as the flange so the hoses run beside the converter; pull it to the near (or far) side when it is moved across
+    const uF=rx.dot(onto(F,0)),gap=PU[0]-uF,cy=Math.cos(view.yaw),o=sst((-Math.sign(cy)*gap-0.1)/0.7)*sst(Math.abs(cy)*3),wx=wf<0?-1.6:1.6,lim=0.55*dir.dot(cp),wc=Math.min(lim,lerp(wf,wx,o)),k=(D0-wc)/D0;
+    ck.position.copy(onto(P0,wc));ck.scale.setScalar(k);const lean=clamp(K.pos?PU[0]/0.6:swing,-1,1);ck.rotation.set(clamp(view.pit,-0.28,0.34)-view.pit,view.yaw+TURN*lean,0);ck.updateMatrixWorld();if(Math.abs(gap)>0.12)hs=gap>0?-1:1;
+    const hk=[xe,...ck.position.toArray(),ck.rotation.x,ck.rotation.y,k,hs].map(v=>v.toFixed(3)).join();if(hk!==hzKey){hzKey=hk;for(const m of [...hz.children]){hz.remove(m);m.geometry.dispose();}
+      const a0=Math.PI*sst(0.5-(PU[1]+cH()/2-uy.dot(onto(F,0)))/0.9)*(dir.z<0?-1:1),g=clamp(gap/0.6,-1,1)*Math.sin(view.yaw)*Math.cos(a0),pt=(q,y)=>new T.Vector3(q*(CL/2-0.01),y,0).applyMatrix4(ck.matrixWorld),rim=(x,a,r)=>new T.Vector3(xe+x,r*Math.cos(a),r*Math.sin(a));
+      const hose=(q,m)=>{if(o>0.01){const A=q[1],B=q[q.length-2],n=[];for(const t of [0.3,0.65]){const Q=A.clone().lerp(B,t);n.push(onto(Q,Math.min(lim,lerp(dir.dot(Q),wx,o))));}q.splice(2,q.length-4,...n);}hz.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(q,false,'centripetal'),72,0.036*k,10),m));};
+      hose([rim(0.026,a0+0.35*g,0.31),rim(0.026,a0+0.35*g,0.47),pt(hs,-0.27),pt(hs,-0.07)],MC.hot);
+      hose([pt(-hs,-0.07),pt(-hs,-0.30),pt(hs*0.55,-0.40),rim(0.092,a0-1.15*g,0.52),rim(0.092,a0-1.15*g,0.31)],MC.cold);}
+    if(tick++%8===0){const a=S.hb?S.hb.hot:95,b=S.hb?S.hb.back:85,q=new T.Color();for(let j=0;j<8;j++){const f=(j+0.5)/8;q.setRGB(...tcol(lerp(a,b,hs<0?f:1-f))).convertSRGBToLinear();fins.setColorAt(j,q);q.multiplyScalar(0.62);for(let i=0;i<K.n;i++)plates.setColorAt(i*8+j,q);}plates.instanceColor.needsUpdate=fins.instanceColor.needsUpdate=true;MC.hot.color.setRGB(...tcol(a)).convertSRGBToLinear();MC.cold.color.setRGB(...tcol(b)).convertSRGBToLinear();}
+  }
+  // heat leaving the cooler: a glow over the core with wavy arrows that come off it and rise, more and stronger as it rejects more heat
+  const glow=new T.Mesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{t:{value:0},q:{value:0},y:{value:0.5},c0:{value:new T.Vector3()},c1:{value:new T.Vector3()}},vertexShader:'varying vec2 p;void main(){p=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'varying vec2 p;uniform float t,q,y;uniform vec3 c0,c1;void main(){float x=p.x*2.0-1.0,h=max(0.0,(p.y-y)/(1.0-y)),s=0.62+0.38*sin(x*5.0+1.7*sin(p.y*7.0-t*1.6)+t*0.4)+0.22*sin(x*11.0-p.y*9.0+t*2.4),w=1.0-smoothstep(0.40,0.98,abs(x)+0.12*h*sin(p.y*8.0-t*2.0));float a=q*w*s*(p.y<y?smoothstep(0.0,0.6*y,p.y):pow(1.0-h,1.6));gl_FragColor=vec4(mix(c0,c1,clamp(0.2+1.5*h,0.0,1.0)),clamp(a,0.0,0.8));}'}));
+  glow.layers.set(1);glow.renderOrder=5;ck.add(glow);
+  const COLS=7,NA=COLS*3,NK=15,RANK=[3,1,5,0,6,2,4],air=[],ag=new T.BufferGeometry(),ap=new Float32Array(NA*NK*12),ac=new Float32Array(NA*NK*16),ai=[];
+  for(let i=0;i<NA;i++){const c=i%COLS,r=(i/COLS)|0;air.push({x:(c+0.5)/COLS-0.5,y:0.22+0.28*((c*2+r)%3),u:(r/3+c*0.381)%1,f:c*2.1,k:RANK[c]/COLS});}
+  for(let h=0;h<2;h++)for(let i=0;i<NA;i++)for(let j=0;j<NK-1;j++){const o=((h*NA+i)*NK+j)*2;ai.push(o,o+1,o+3,o,o+3,o+2);} // light outlines first, colour on top
+  ag.setAttribute('position',new T.BufferAttribute(ap,3).setUsage(T.DynamicDrawUsage));ag.setAttribute('col',new T.BufferAttribute(ac,4).setUsage(T.DynamicDrawUsage));ag.setIndex(ai);
+  const airM=new T.Mesh(ag,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,vertexShader:'attribute vec4 col;varying vec4 v;void main(){v=col;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'varying vec4 v;void main(){gl_FragColor=v;}'}));airM.frustumCulled=false;airM.renderOrder=6;airM.layers.set(1);scene.add(airM);
+  function airDraw(){
+    const q=S.hb?S.hb.air:0;airM.visible=glow.visible=K.n>0&&q>0.04;if(!airM.visible)return;
+    const H=cH(),k=ck.scale.x,blow=windOf(S.kmh||0,K.fan),show=clamp(0.30+q/4.2,0.30,1),str=clamp(0.72+q/9,0.72,1),big=clamp(0.85+q/9,0.85,1.3),reach=0.66+0.30*clamp(q/5,0,1),e=ck.matrixWorld.elements,gy=H+reach+0.12;
+    glow.scale.set(CL*1.36,gy,1);glow.position.set(0,gy/2,CT*0.55+0.09);const gu=glow.material.uniforms;gu.y.value=H/gy;gu.q.value=clamp(0.10+q/11,0.10,0.55)*(C.dark?1:0.9);gu.c0.value.set(1,0.60,0.20);gu.c1.value.set(C.atf[0]/255,C.atf[1]/255,C.atf[2]/255);
+    const at=(p,s,o)=>{const h=Math.max(0,s),x=p.x*(CL-0.16)*(1+0.16*h)+0.044*Math.sin(11*s+p.f)*Math.min(1,0.2+h*2.4),y=0.05+p.y*(H-0.10)+reach*(0.14*h+0.86*h*h),z=CT*0.55+0.10+(0.12+0.30*blow)*(1-Math.exp(-2.4*h));o[0]=e[0]*x+e[4]*y+e[8]*z+e[12];o[1]=e[1]*x+e[5]*y+e[9]*z+e[13];o[2]=e[2]*x+e[6]*y+e[10]*z+e[14];};
+    const cx=cam.position.x,cy=cam.position.y,cz=cam.position.z,c0=[250,126,30],c1=C.atf,cb=C.dark?[18,20,23]:[255,255,255],X=[],a=[0,0,0],TL=0.46,N1=NA*NK*6,N2=NA*NK*8;let o=0,c=0;
+    for(const p of air){const on=p.k<show?1:0,hd=p.u*1.25;
+      for(let j=0;j<NK;j++){const s=hd-(j===0?0:j<3?0.085:0.085+(TL-0.085)*(j-2)/(NK-3));at(p,s,a);X[j]=[a[0],a[1],a[2],s];}
+      for(let j=0;j<NK;j++){const A=X[Math.max(0,j<3?0:j-1)],B=X[Math.min(NK-1,j<3?3:j+1)],Q=X[j],tx=A[0]-B[0],ty=A[1]-B[1],tz=A[2]-B[2],ex=cx-Q[0],ey=cy-Q[1],ez=cz-Q[2],nx=ty*ez-tz*ey,ny=tz*ex-tx*ez,nz=tx*ey-ty*ex;
+        const s=Q[3],l=Math.hypot(nx,ny,nz)||1,w=k*big*(j===0?0:j===1?0.052:0.0195)/l,v=w+k*(j===0?0.012:j===1?0.026:0.014)/l,g=clamp(s/0.7,0,1),al=s<=0?0:on*str*(j<3?1:1-(j-2)/(NK-3))*clamp(s/0.10,0,1)*clamp((1.22-hd)/0.34,0,1);
+        for(let m=0;m<2;m++){const q=m?-1:1;for(const [z,f] of [[N1,w],[0,v]]){ap[z+o]=Q[0]+q*nx*f;ap[z+o+1]=Q[1]+q*ny*f;ap[z+o+2]=Q[2]+q*nz*f;}o+=3;
+          for(let r=0;r<3;r++){ac[N2+c+r]=lerp(c0[r],c1[r],g)/255;ac[c+r]=cb[r]/255;}ac[N2+c+3]=al;ac[c+3]=al*0.7;c+=4;}}}
+    ag.attributes.position.needsUpdate=ag.attributes.col.needsUpdate=true;
+  }
+  function airMove(dt){const v=(0.20+0.30*windOf(S.kmh||0,K.fan))*dt;for(const p of air){p.u+=v;if(p.u>1)p.u-=1;}glow.material.uniforms.t.value+=dt*(0.8+1.2*windOf(S.kmh||0,K.fan));}
+  // moving it by hand: the camera holds still while it is dragged, then eases to fit everything again
+  function coolDrag(dx,dy){held=true;const h=cH()/2,p=K.pos||PU;K.pos=[clamp(p[0]+dx*upx,cen[0]-half[0]+0.25,cen[0]+half[0]-0.25),clamp(p[1]-dy*upx,cen[1]-half[1]+0.2-h,cen[1]+half[1]-0.2-h)].map(v=>clamp(v,-6,6));}
+  const coolDrop=()=>{held=false;ease=0;};
+  const ckFlat=(x,y,z)=>{q0.set(x,y,z).applyMatrix4(ck.matrixWorld);return flatPt();};
+  function coolBox(){const h=cH(),b=[1e9,1e9,-1e9,-1e9];for(const x of [-1,1])for(const y of [0,h])for(const z of [-1,1]){const p=ckFlat(x*CL/2,y,z*CT/2);b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);}return b;}
+  function coolMove(dt){if(!K.n)return;if(fan)fan.rotation.z-=dt*8;const v=(S.hb?S.hb.gpm:1)*dt*0.55;MC.hot.map.offset.x-=v;MC.cold.map.offset.x-=v;airMove(dt);}
+  let live=[];
+  const spun=(p,geo,m,Z)=>{const im=ring(p,geo,m,Z,(o,a)=>{o.rotation.x=a;});live.push([p,im]);return im;};
+  function build(){
+    for(const [p,im] of live){p.spin.remove(im);im.geometry.dispose();im.dispose&&im.dispose();}live=[];
+    const wheel=(p,row,b0,b1,m,sx,sr)=>{const nu=20,nv=3,c=[0],pt=i=>{const t=lerp(row[0],row[1],i/nu),s=shellPt(t),k=corePt(t);return [s,k,[(s[0]+k[0])/2,(s[1]+k[1])/2]];};
+      let a=0;for(let i=1;i<=nu;i++){const q0=pt(i-1)[2],q1=pt(i)[2],l=Math.hypot(q1[0]-q0[0],q1[1]-q0[1]);a+=Math.tan(lerp(b0,b1,(i-0.5)/nu))/((q0[1]+q1[1])/2)*l;c.push(a);}
+      const g=sheet((i,j)=>{const [s,k]=pt(i),f=j/nv;return [lerp(k[0],s[0]*sx,f),lerp(k[1],0.72+(s[1]-0.72)*sr,f),c[i]];},nu,nv,0.011);spun(p,g,m,Math.round(p===imp?D.Zp:D.Zt));return a;};
+    wheel(imp,ROW.imp,Math.atan(G.tpi),D.ap*DEG,M.imp,1.0,1.0);wheel(tur,ROW.tur,Math.atan(G.tti),D.at*DEG,M.tur,0.95,0.96);
+    const n=14,cm=camber(Math.atan(G.tsi),D.as*DEG,2*STX,n),rm=0.55,Tk=Math.min(0.2,0.34*(TAU*rm/D.Zs)/(2*STX))*2*STX,pos=[],idx=[],prof=[];
+    for(let i=0;i<=n;i++)prof.push([i,1]);for(let i=n-1;i>0;i--)prof.push([i,-1]);
+    const rs=[STR[0]-0.004,rm,STR[1]+0.004],L=prof.length;
+    for(const r of rs)for(const [i,s] of prof){const a=cm[Math.max(0,i-1)],b=cm[Math.min(n,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy),h=naca(i/n,Tk)+0.0035,y=cm[i][0]+s*dy/l*h,x=cm[i][1]-s*dx/l*h-STX,q=y/rm;pos.push(x,r*Math.cos(q),r*Math.sin(q));}
+    for(let j=0;j<rs.length-1;j++)for(let i=0;i<L;i++){const a=j*L+i,b=j*L+(i+1)%L;idx.push(a,b,b+L,a,b+L,a+L);}
+    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();spun(sta,g,M.sta,D.Zs);
+    // stamped tabs that hold the blades in the shells
+    const tab=new T.BoxGeometry(0.052,0.012,0.022);
+    for(const t of [28*DEG,-14*DEG]){const q=shellPt(t),g1=tab.clone();spun(imp,g1,M.impS,D.Zp);const im=live[live.length-1][1],o=new T.Object3D();for(let i=0;i<D.Zp;i++){const a=TAU*i/D.Zp;o.rotation.set(0,0,0);o.position.set(q[0]*1.10,(0.72+(q[1]-0.72)*1.09)*Math.cos(a),(0.72+(q[1]-0.72)*1.09)*Math.sin(a));o.rotation.set(a,0,-HALF+t,'XYZ');o.updateMatrix();im.setMatrixAt(i,o.matrix);}}
+    flowDirty=true;
+  }
+  // fluid: each streak follows the blade passages, computed from the same flow solution as the gauges
+  const NP=matchMedia('(max-width:899px)').matches?240:340,NT=12,pts=[];let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+  for(let i=0;i<NP;i++)pts.push({s:rnd(),u:0.14+0.72*rnd(),a:rnd()*TAU});
+  const fg=new T.BufferGeometry(),fp=new Float32Array(NP*NT*6),fa=new Float32Array(NP*NT*2),fi=[];
+  for(let i=0;i<NP;i++)for(let j=0;j<NT;j++){const o=(i*NT+j)*2,q=1-j/(NT-1);fa[o]=fa[o+1]=j?q**1.4:0;if(j<NT-1)fi.push(o,o+1,o+3,o,o+3,o+2);}
+  fg.setAttribute('position',new T.BufferAttribute(fp,3).setUsage(T.DynamicDrawUsage));fg.setAttribute('al',new T.BufferAttribute(fa,1));fg.setIndex(fi);
+  const fm=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{c:{value:new T.Vector3(1,0,0)}},vertexShader:'attribute float al;varying float v;void main(){v=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:'uniform vec3 c;varying float v;void main(){gl_FragColor=vec4(c,0.88*v);}'});
+  const fmesh=new T.Mesh(fg,fm);fmesh.frustumCulled=false;fmesh.renderOrder=5;scene.add(fmesh);
+  const NS=200,FL={x0:new Float32Array(NS+1),r0:new Float32Array(NS+1),x1:new Float32Array(NS+1),r1:new Float32Array(NS+1),rm:new Float32Array(NS+1),tb:new Float32Array(NS+1),row:new Int8Array(NS+1),f:new Float32Array(NS+1),om:new Float32Array(NS+1),W:new Float32Array(NS+1),L:1};
+  let flowDirty=true,lastE=-1;
+  function flowPath(e){ // one loop round the torus, resampled evenly along its length
+    const q=[],add=(s,k,row,f,tb)=>q.push([k[0],k[1],s[0],s[1],row,f,tb]),n=28,oi=OFF.imp*e,ot=OFF.tur*e,os=OFF.sta*e;
+    for(let i=0;i<=n;i++){const f=i/n,t=lerp(ROW.imp[0],ROW.imp[1],f),s=shellPt(t),k=corePt(t);add([s[0]+oi,s[1]],[k[0]+oi,k[1]],0,f,Math.tan(lerp(Math.atan(G.tpi),D.ap*DEG,f)));}
+    for(let i=1;i<6;i++)q.push([0,0,0,0,1,i/6,0]);const g1=n+1;
+    for(let i=0;i<=n;i++){const f=i/n,t=lerp(ROW.tur[0],ROW.tur[1],f),s=shellPt(t),k=corePt(t);add([s[0]*0.95+ot,s[1]],[k[0]+ot,k[1]],2,f,Math.tan(lerp(Math.atan(G.tti),D.at*DEG,f)));}
+    const g2=q.length;for(let i=1;i<6;i++)q.push([0,0,0,0,3,i/6,0]);
+    for(let i=0;i<=12;i++){const f=i/12,x=lerp(-STX,STX,f)+os;add([x,STR[0]+0.01],[x,STR[1]-0.01],4,f,Math.tan(lerp(Math.atan(G.tsi),D.as*DEG,f)));}
+    const g3=q.length;for(let i=1;i<6;i++)q.push([0,0,0,0,5,i/6,0]);q.push([...q[0]]);q[q.length-1][4]=5;q[q.length-1][5]=1;
+    for(const g of [g1,g2,g3]){const a=q[g-1],b=q[g+5];for(let i=0;i<5;i++)for(let c=0;c<4;c++)q[g+i][c]=lerp(a[c],b[c],(i+1)/6);}
+    const len=[0];for(let i=1;i<q.length;i++){const a=q[i-1],b=q[i];len.push(len[i-1]+Math.hypot((b[0]+b[2]-a[0]-a[2])/2,(b[1]+b[3]-a[1]-a[3])/2));}
+    FL.L=len[len.length-1];let j=0;
+    for(let i=0;i<=NS;i++){const l=FL.L*i/NS;while(j<len.length-2&&len[j+1]<l)j++;const w=clamp((l-len[j])/((len[j+1]-len[j])||1),0,1),a=q[j],b=q[j+1];
+      FL.x0[i]=lerp(a[0],b[0],w);FL.r0[i]=lerp(a[1],b[1],w);FL.x1[i]=lerp(a[2],b[2],w);FL.r1[i]=lerp(a[3],b[3],w);FL.rm[i]=(FL.r0[i]+FL.r1[i])/2;const n1=a[4]===b[4]||w<0.5?a:b;FL.row[i]=n1[4];FL.f[i]=a[4]===b[4]?lerp(a[5],b[5],w):n1[5];FL.tb[i]=a[4]===b[4]?lerp(a[6],b[6],w):n1[6];}
+    lastE=e;flowDirty=false;
+  }
+  function flowField(){
+    let W=0;for(let i=0;i<=NS;i++){const o=omAt(FL.row[i],FL.f[i],FL.tb[i],FL.rm[i]);FL.om[i]=o;if(i)W+=(FL.om[i-1]+o)/2/NS;FL.W[i]=W;}
+  }
+  const look=(A,s)=>{const q=s*NS,i=Math.min(NS-1,q|0);return A[i]+(A[i+1]-A[i])*(q-i);};
+  function flowMove(dt){const ds=S.v/(G.Rp/0.915)*S.k*dt/FL.L;for(const p of pts){p.a+=look(FL.om,p.s)*S.k*dt;p.s+=ds;p.s-=Math.floor(p.s);}}
+  const dir=new T.Vector3(),dir2=new T.Vector3(),q0=new T.Vector3();
+  function flowDraw(){
+    const vs=S.v/(G.Rp/0.915)*S.k/FL.L,W1=FL.W[NS],TL=0.5,cx=cam.position.x,cy=cam.position.y,cz=cam.position.z;let o=0;
+    const X=new Float32Array(NT),Y=new Float32Array(NT),Z=new Float32Array(NT);
+    for(const p of pts){const Wh=look(FL.W,p.s);
+      for(let j=0;j<NT;j++){const t=TL*j/(NT-1);let s=p.s-vs*t,wr=0;while(s<0){s+=1;wr--;}while(s>=1){s-=1;wr++;}
+        const d=vs*t,av=Math.abs(d)<1e-5?look(FL.om,p.s):(Wh-(look(FL.W,s)+wr*W1))/d,a=p.a-av*S.k*t,r=lerp(look(FL.r0,s),look(FL.r1,s),p.u);
+        X[j]=lerp(look(FL.x0,s),look(FL.x1,s),p.u);Y[j]=r*Math.cos(a);Z[j]=r*Math.sin(a);}
+      for(let j=0;j<NT;j++){const a=Math.max(0,j-1),b=Math.min(NT-1,j+1),tx=X[a]-X[b],ty=Y[a]-Y[b],tz=Z[a]-Z[b],ex=cx-X[j],ey=cy-Y[j],ez=cz-Z[j];
+        let nx=ty*ez-tz*ey,ny=tz*ex-tx*ez,nz=tx*ey-ty*ex;const l=Math.hypot(nx,ny,nz)||1,w=0.0092*(j?1-0.75*(j-1)/(NT-2):0.25)/l;nx*=w;ny*=w;nz*=w;
+        fp[o++]=X[j]+nx;fp[o++]=Y[j]+ny;fp[o++]=Z[j]+nz;fp[o++]=X[j]-nx;fp[o++]=Y[j]-ny;fp[o++]=Z[j]-nz;}}
+    fg.attributes.position.needsUpdate=true;
+  }
+  const view={yaw:0.62,pit:0.27,zoom:1,e:0.85,fx:0,fk:0,cut:0},home={...view};let W=0,H=0,phc=1.2;
+  const sample=[];for(const [k,x,r] of [['cover',-0.62,0.95],['cover',-0.3,1.06],['cover',-0.74,0.1],['tur',0,1],['imp',0.0,1.06],['imp',0.3,0.8]])for(let i=0;i<12;i++)sample.push([k,x,r*Math.cos(TAU*i/12),r*Math.sin(TAU*i/12)]);
+  function place(){
+    const e=view.e;for(const k in OFF)P[k].g.position.x=OFF[k]*e;
+    P.piston.g.position.x-=0.092*sst(S.lam)*(1-0);
+    const xs=OFF.sta*e,xe=0.86+OFF.imp*e;P.fix.g.position.x=0;tube.position.x=xs-STX+0.01;tube.scale.x=xe-tube.position.x;race.position.x=xs;fl.position.x=xe;
+    const xt=OFF.tur*e-0.30;rod.position.x=xt;rod.scale.x=xe+0.42-xt;spl.position.x=xe+0.24;
+    dir.set(Math.sin(view.yaw)*Math.cos(view.pit),Math.sin(view.pit),Math.cos(view.yaw)*Math.cos(view.pit));
+    if(Math.hypot(dir.y,dir.z)>0.12)phc=Math.atan2(dir.z,dir.y);
+    const hA=lerp(58,64,e)*DEG,hB=58*DEG*(1-sst(e*1.6));const hC=70*DEG;setW(WA,phc,hA);setW(WB,phc,hB);setW(WC,phc,hC);setW(WI,phc,Math.max(hB,hA*view.cut));
+    for(const k in P){const p=P[k],h=p.W===WA?hA:p.W===WC?hC:hB,on=p.W&&h>0.03;p.c1.visible=p.c2.visible=!!on;p.c1.rotation.x=phc+h;p.c2.rotation.x=phc-h;}
+    P.cover.spin.rotation.x=P.imp.spin.rotation.x=S.aI;P.tur.spin.rotation.x=P.piston.spin.rotation.x=P.shaft.spin.rotation.x=S.aT;P.sta.spin.rotation.x=S.aS;P.sta.roll.rotation.x=S.uR*P.sta.sp;
+    // fit the whole model in the frame
+    const rx=new T.Vector3(Math.cos(view.yaw),0,-Math.sin(view.yaw)),uy=new T.Vector3().crossVectors(dir,rx),tn=Math.tan(cam.fov*DEG/2),ty=tn*0.90,tx=ty*cam.aspect,all=sample.map(([k,x,y,z])=>[x+OFF[k]*e,y,z]);all.push([xe+0.42,0,0],[xe+0.05,0.4,0],[xe+0.05,-0.4,0]);
+    const cy=Math.cos(view.yaw);if(cy>0.12)tgt=1;else if(cy<-0.12)tgt=-1;const now=performance.now(),ft=clamp((now-was)/1000,0,0.1);was=now;swing+=clamp(tgt-swing,-3.4*ft,3.4*ft);
+    let c=fit?[fit[0],fit[1]]:[0,0],d=fit?fit[2]:6.5;const flat=(x,y,z)=>{const u=x*rx.x+y*rx.y+z*rx.z,v=x*uy.x+y*uy.y+z*uy.z,w=x*dir.x+y*dir.y+z*dir.z,s=d/(d-w);return [c[0]+(u-c[0])*s,c[1]+(v-c[1])*s,s];};
+    for(let it=0;it<4;it++){const q=all.map(p=>flat(...p));
+      if(K.n){if(K.pos)PU=[...K.pos];else if(swing===1||swing===-1)PU=dock(swing,flat,xe);else{const a=dock(1,flat,xe),b=dock(-1,flat,xe),t=(1-swing)/2;PU=[lerp(a[0],b[0],sst(t)),lerp(a[1],b[1],t)];}q.push([PU[0]-HW,PU[1]-(K.pos?0.55:0.30)],[PU[0]+HW,PU[1]+cH()+0.52]);}
+      const a=[1e9,1e9],b=[-1e9,-1e9];for(const p of q)for(let i=0;i<2;i++){a[i]=Math.min(a[i],p[i]);b[i]=Math.max(b[i],p[i]);}
+      c=[(a[0]+b[0])/2,(a[1]+b[1])/2];d=Math.max((b[0]-a[0])/2/tx,(b[1]-a[1])/2/ty)+0.35;}
+    if(!K.pos)PU[1]+=Math.sin(Math.PI*(1-swing)/2)*1.1; // crossing to the other side, it swings over the top
+    if(held&&fit){c=[fit[0],fit[1]];d=fit[2];}else{if(ease<1&&fit){ease=Math.min(1,ease+2.8*ft);const k=sst(ease);c=[lerp(fit[0],c[0],k),lerp(fit[1],c[1],k)];d=lerp(fit[2],d,k);}if(ease>=1)fit=[c[0],c[1],d];}
+    d/=view.zoom;q0.set(0,0,0).addScaledVector(rx,c[0]).addScaledVector(uy,c[1]);if(view.fk>0){dir2.set(view.fx,0,0);q0.lerp(dir2,view.fk);}cam.position.copy(q0).addScaledVector(dir,d);cam.up.set(0,1,0);cam.lookAt(q0);cam.updateMatrixWorld();
+    const D0=dir.dot(cam.position);upx=2*D0*tn/H;cen=[rx.dot(cam.position),uy.dot(cam.position)];half=[D0*tn*cam.aspect,D0*tn];coolPlace(xe,rx,uy);
+  }
+  function theme(){for(const [m,k,f] of mats)m.color.setRGB(Math.min(1,C[k][0]/255*f),Math.min(1,C[k][1]/255*f),Math.min(1,C[k][2]/255*f)).convertSRGBToLinear();fm.uniforms.c.value.set(C.atf[0]/255,C.atf[1]/255,C.atf[2]/255);R.toneMappingExposure=C.dark?1.0:1.18;}
+  function render(){
+    if(flowDirty||Math.abs(view.e-lastE)>1e-4)flowPath(view.e);
+    place();flowField();
+    const hot=S.held?0.55:0;M.roll.color.setRGB(...(S.held?C.atf:C.steel).map(v=>v/255)).convertSRGBToLinear();M.roll.emissive.setRGB(hot*0.6,0,hot*0.06);
+    M.lin.emissive.setRGB(...C.lock.map(v=>v/255*0.5*S.lam));flowDraw();airDraw();R.render(scene,cam);
+    if(K.n){R.autoClear=false;R.clearDepth();cam.layers.set(1);R.render(scene,cam);cam.layers.set(0);R.autoClear=true;} // the cooler and its heat are never hidden by the converter
+  }
+  const prj=(x,r,a)=>{q0.set(x,r*Math.cos(a),r*Math.sin(a));return flatPt();},flatPt=()=>{q0.project(cam);return [(q0.x+1)/2*W,(1-q0.y)/2*H];};
+  return {coolDrag,coolDrop,coolBox,busy:()=>ease<1||swing!==tgt,size(w,h,d){W=w;H=h;R.setPixelRatio(d);R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();},build,theme,render,coolAt:(x,y)=>ckFlat(x*CL/2,y*cH(),0),coolSide:()=>-hs,move(dt){if(flowDirty)flowPath(view.e);flowField();flowMove(dt);coolMove(dt);},view,home,prj,phi:()=>phc,info:()=>R.info.render};
+}
+/* ---------- 7. Theme and canvases ---------- */
+const PAL={
+  light:{dark:false,bg:'#ffffff',panel:'#f4f5f7',ink:'#16181c',mute:'#5c6370',line:'#dfe2e7',grid:'#e7e9ed',imp:[196,120,0],tur:[31,87,214],sta:[11,143,127],lock:[122,75,209],atf:[212,24,60],steel:[132,139,150],inkA:[22,24,28]},
+  dark:{dark:true,bg:'#121417',panel:'#1b1e23',ink:'#eceef2',mute:'#a2a9b5',line:'#2c3037',grid:'#262a30',imp:[207,132,24],tur:[91,140,255],sta:[23,168,147],lock:[149,118,236],atf:[255,90,114],steel:[140,148,160],inkA:[236,238,242]}};
+let C=PAL.light,V3=null,view='3d',wake=4;
+const CV={};
+function pickTheme(){const t=document.documentElement.getAttribute('data-theme'),dk=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);C=dk?PAL.dark:PAL.light;if(V3)V3.theme();for(const k in CV)CV[k].dirty=true;wake=4;}
+const themeObs=new MutationObserver(pickTheme);themeObs.observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',pickTheme);
+let dprCap=2;const dpr=()=>Math.min(dprCap,window.devicePixelRatio||1);
+const visObs=new IntersectionObserver(es=>{for(const e of es){const c=CV[e.target.id];if(c){c.vis=e.isIntersecting;c.dirty=true;}}wake=4;},{rootMargin:'60px'});
+function fitCanvas(c){const r=c.el.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1);c.w=r.width;c.h=r.height;c.el.width=Math.max(1,Math.round(r.width*d));c.el.height=Math.max(1,Math.round(r.height*d));c.ctx.setTransform(d,0,0,d,0,0);c.dirty=true;
+  if(c.el.id==='cHero'&&V3&&c.w>0)V3.size(c.w,c.h,dpr());if(c.el.id==='cStall')placeDots();wake=4;}
+const sizeObs=new ResizeObserver(es=>{for(const e of es){const c=CV[e.target.id];if(c)fitCanvas(c);}});
+for(const id of ['cHero','cCas','cClu','cStall','cCur','cLog','cHeat','cN0','cN1','cN2']){const el=$(id);CV[id]={el,ctx:el.getContext('2d'),w:0,h:0,vis:true,hx:null,dirty:true};}
+for(const id of ['cStall','cCur','cLog','cHeat']){const c=CV[id],set=e=>{c.hx=e.clientX-c.el.getBoundingClientRect().left;c.dirty=true;wake=4;};
+  c.el.addEventListener('pointermove',set);c.el.addEventListener('pointerdown',set);c.el.addEventListener('pointerleave',()=>{c.hx=null;c.dirty=true;wake=4;});}
+function tag(ctx,x,y,text,col,align,c){ // label pill, kept inside the canvas
+  ctx.font=`600 13px ${FONT}`;const pw=ctx.measureText(text).width+(col?22:12),ph=22;
+  let x0=align==='end'?x-pw:align==='center'?x-pw/2:x;x0=clamp(x0,3,Math.max(3,c.w-pw-3));y=clamp(y,ph/2+3,c.h-ph/2-3);const y0=y-ph/2;
+  ctx.fillStyle=C.bg;ctx.globalAlpha=0.93;ctx.beginPath();ctx.roundRect(x0,y0,pw,ph,6);ctx.fill();ctx.globalAlpha=1;
+  ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.stroke();
+  if(col){ctx.fillStyle=rgba(col,1);ctx.beginPath();ctx.arc(x0+11,y,4.5,0,TAU);ctx.fill();}
+  ctx.fillStyle=C.ink;ctx.textBaseline='middle';ctx.textAlign='left';ctx.fillText(text,x0+(col?20:6),y+0.5);
+}
+function callout(ctx,ax,ay,lx,ly,text,col,align,c){ly=clamp(ly,14,c.h-14);
+  ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(ax,ay);ctx.lineTo(lx,ly);ctx.stroke();
+  ctx.fillStyle=C.ink;ctx.beginPath();ctx.arc(ax,ay,2.2,0,TAU);ctx.fill();tag(ctx,lx,ly,text,col,align,c);
+}
+function arrow(ctx,x0,y,x1,lw,col){const d=Math.sign(x1-x0)||1,hd=Math.min(lw*2.6,Math.abs(x1-x0));ctx.fillStyle=ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineCap='butt';
+  ctx.beginPath();ctx.moveTo(x0,y);ctx.lineTo(x1-d*hd*0.8,y);ctx.stroke();ctx.beginPath();ctx.moveTo(x1,y);ctx.lineTo(x1-d*hd,y-lw*1.55);ctx.lineTo(x1-d*hd,y+lw*1.55);ctx.closePath();ctx.fill();}
+
+/* labels over the 3D view: spread along one line, each joined to its part */
+function labelRow(ctx,c,items,y,lo=4){
+  items=items.filter(q=>q.x>-8&&q.x<c.w+8&&q.y>-8&&q.y<c.h+8);
+  ctx.font=`600 13px ${FONT}`;for(const q of items)q.w=ctx.measureText(q.t).width+(q.c?22:12);
+  items.sort((a,b)=>a.x-b.x);let x=lo;for(const q of items){q.l=Math.max(x,q.x-q.w/2);x=q.l+q.w+6;}
+  let r=c.w-4;for(let i=items.length-1;i>=0;i--){const q=items[i];q.l=Math.min(q.l,r-q.w);r=q.l-6;}
+  for(const q of items){const lx=clamp(q.x,q.l+8,q.l+q.w-8);ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(lx,y);ctx.lineTo(q.x,q.y);ctx.stroke();ctx.fillStyle=C.ink;ctx.beginPath();ctx.arc(q.x,q.y,2.3,0,TAU);ctx.fill();}
+  for(const q of items)tag(ctx,q.l,y,q.t,q.c,'start',c);
+}
+function labels3D(c){
+  const ctx=c.ctx,e=V3.view.e,ph=V3.phi(),big=c.w>520,open=e>0.3,O=k=>OFF[k]*e,hA=lerp(58,64,e)*DEG,up=ph-hA-(open?0.12:0),dn=ph+hA+(open?0.12:0);
+  const it=(t,col,x,r,a)=>{const p=V3.prj(x,r,a);return {t,c:col,x:p[0],y:p[1]};};
+  const top=[it(`Turbine ${f0(S.wt*RPMK)}${big?' rpm':''}`,C.tur,O('tur')-(open?0.0:0.16),open?1.0:0.93,up),it(`Impeller ${f0(S.we*RPMK)}${big?' rpm':''}`,C.imp,O('imp')+(open?0.12:0.2),open?1.0:0.95,up)];
+  let heat=null,low=false;if(K.n&&S.hb){const m=V3.coolAt(0,0.5),s=V3.coolSide()*0.8,p=V3.coolAt(s,(low=m[1]>c.h*0.6)?0:1);heat={t:`${big?'Air cooler':'Cooler'} ${f0(uCn(S.hb.hot))} → ${uC(S.hb.back)}`,c:C.steel,x:p[0],y:p[1]};if(!low)top.push(heat);}
+  if(big||(!open&&!K.n))top.push(it(S.locked?'Lock-up clutch: locked':S.lam>0.02?'Lock-up clutch: closing':big?'Lock-up clutch: open':'Lock-up: open',C.lock,O('piston')-0.45,open?0.94:0.86,up));
+  if(big)top.push(it('Cover',C.imp,O('cover')-0.36,1.05,up));
+  labelRow(ctx,c,top,16);
+  const bot=[it(S.held?'Stator: locked':`Stator: free, ${f0(S.ws*RPMK)} rpm`,C.sta,O('sta'),0.6,open?ph+0.5:ph)];
+  if(big)bot.push(it('To gearbox',C.tur,0.86+O('imp')+0.36,0.06,ph),it('Shaft fixed to the case',C.steel,0.86+O('imp')+0.02,0.3,Math.PI-0.2));
+  if(low)bot.push(heat);labelRow(ctx,c,bot,c.h-17,big&&!$('hint').hidden&&$('hint').style.opacity!=='0'?178:4);if(heat)heatBadge(ctx,c,big);
+}
+function heatBadge(ctx,c,big){ // the heat the cooler is throwing off, written on the cooler itself
+  const p=V3.coolAt(0,1),v=Math.max(0,S.hb.air),t=big?`${uP(v)} out`:uP(v);if(p[0]<0||p[0]>c.w||p[1]<20||p[1]>c.h)return;ctx.font=`700 ${big?15:13.5}px ${FONT}`;const w=ctx.measureText(t).width+(big?20:16),h=big?25:22;
+  const x=clamp(p[0]-w/2,3,c.w-w-3),y=p[1]-h+7;ctx.fillStyle=v>0.04?rgba(C.atf,1):C.mute;ctx.strokeStyle=C.bg;ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(x,y,w,h,h/2);ctx.fill();ctx.stroke();ctx.fillStyle=C.dark?'#121417':'#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x+w/2,y+h/2+0.5);
+}
+function gripUI(){ // a handle laid over the cooler, so a finger or the mouse can grab it anywhere
+  const g=$('grip'),on=view==='3d'&&V3&&K.n>0;g.hidden=!on;if(!on)return;const b=V3.coolBox(),w=Math.max(44,b[2]-b[0]+10),h=Math.max(44,b[3]-b[1]+10);g.style.width=w+'px';g.style.height=h+'px';g.style.transform=`translate(${(b[0]+b[2]-w)/2}px,${(b[1]+b[3]-h)/2}px)`;}
+function drawHero(c){
+  if(view==='3d'&&V3){V3.render();c.ctx.clearRect(0,0,c.w,c.h);labels3D(c);gripUI();if(V3.busy())wake=3;}
+  else{drawCut(c);if(view==='3d')tag(c.ctx,c.w/2,c.h-17,'Loading the 3D model',null,'center',c);}
+}
+/* ---------- 8. Section drawing ---------- */
+function drawCut(c){
+  const ctx=c.ctx,w=c.w,h=c.h;ctx.clearRect(0,0,w,h);
+  const sc=Math.min(w/2.5,h/2.4),ox=w*(w<560?0.5:0.45),oy=h*0.5,X=x=>ox+x*sc,px=lerp(-0.47,-0.526,sst(S.lam));
+  const steel=rgba(C.steel,1),hatch=(x0,y0,x1,y1)=>{ctx.save();ctx.beginPath();ctx.rect(x0,y0,x1-x0,y1-y0);ctx.clip();ctx.strokeStyle=rgba(C.steel.map(v=>v*0.6),0.8);ctx.lineWidth=1;for(let x=x0-40;x<x1+40;x+=6){ctx.beginPath();ctx.moveTo(x,y1);ctx.lineTo(x+(y1-y0),y0);ctx.stroke();}ctx.restore();};
+  for(const s of [1,-1]){
+    const Y=r=>oy-s*r*sc,E=(ax,ar,t)=>[X(ax*Math.cos(t*DEG)),Y(0.70+ar*Math.sin(t*DEG))];
+    const rect=(x0,r0,x1,r1)=>{const a=Y(r0),b=Y(r1);return [X(x0),Math.min(a,b),X(x1),Math.max(a,b)];};
+    const fillR=(x0,r0,x1,r1,col,a)=>{const q=rect(x0,r0,x1,r1);ctx.fillStyle=rgba(col,a);ctx.fillRect(q[0],q[1],q[2]-q[0],q[3]-q[1]);return q;};
+    // fluid inside the housing
+    ctx.beginPath();ctx.moveTo(X(-0.55),Y(0.12));ctx.lineTo(X(-0.55),Y(0.92));ctx.quadraticCurveTo(X(-0.55),Y(1.05),X(-0.42),Y(1.05));ctx.lineTo(X(-0.06),Y(1.05));
+    for(let t=90;t>=-62;t-=6){const p=E(0.33,0.30,t);ctx.lineTo(p[0],p[1]);}ctx.lineTo(X(0.19),Y(0.35));ctx.lineTo(X(0.2),Y(0.12));ctx.closePath();ctx.fillStyle=rgba(C.atf,0.07);ctx.fill();
+    const ann=(t0,t1,col)=>{ctx.beginPath();for(let t=t0;t<=t1;t+=4){const p=E(0.33,0.30,t);t===t0?ctx.moveTo(p[0],p[1]):ctx.lineTo(p[0],p[1]);}for(let t=t1;t>=t0;t-=4){const p=E(0.10,0.10,t);ctx.lineTo(p[0],p[1]);}ctx.closePath();ctx.fillStyle=rgba(col,0.2);ctx.fill();};
+    ann(-62,90,C.imp);ann(90,242,C.tur);
+    // shafts and supports
+    fillR(-0.33,0,1.32,0.085,C.tur,0.55);fillR(-0.33,0.09,-0.21,0.24,C.tur,0.75);
+    const sup=fillR(-0.15,0.175,1.32,0.245,C.steel,0.55);hatch(sup[0],sup[1],sup[2],sup[3]);
+    fillR(0.2,0.255,1.32,0.29,C.imp,0.8);
+    fillR(-0.98,0,-0.71,0.2,C.steel,0.7);fillR(-0.71,0,-0.68,1.12,C.steel,0.9);fillR(-0.68,0.96,-0.55,1.02,C.imp,0.9);
+    // stator: blades, hub, rollers
+    const sb=rect(-0.13,0.415,0.13,0.595);ctx.fillStyle=rgba(C.sta,0.35);ctx.strokeStyle=rgba(C.sta,1);ctx.lineWidth=1.5;ctx.beginPath();ctx.roundRect(sb[0],sb[1],sb[2]-sb[0],sb[3]-sb[1],4);ctx.fill();ctx.stroke();
+    fillR(-0.15,0.30,0.15,0.415,C.sta,0.8);
+    for(const x of [-0.09,0,0.09]){ctx.beginPath();ctx.arc(X(x),Y(0.272),0.022*sc,0,TAU);ctx.fillStyle=S.held?rgba(C.atf,1):C.bg;ctx.fill();ctx.strokeStyle=rgba(C.sta,1);ctx.lineWidth=1.2;ctx.stroke();}
+    // shells
+    ctx.lineJoin='round';ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(X(0.21),Y(0.29));ctx.lineTo(X(0.19),Y(0.35));for(let t=-62;t<=88;t+=4){const p=E(0.33,0.30,t);ctx.lineTo(p[0],p[1]);}ctx.lineTo(X(-0.06),Y(1.05));ctx.strokeStyle=rgba(C.imp,1);ctx.lineWidth=3.2;ctx.stroke();
+    ctx.beginPath();for(let t=93;t<=242;t+=4){const p=E(0.31,0.285,t);t===93?ctx.moveTo(p[0],p[1]):ctx.lineTo(p[0],p[1]);}ctx.lineTo(X(-0.2),Y(0.36));ctx.lineTo(X(-0.23),Y(0.24));ctx.strokeStyle=rgba(C.tur,1);ctx.lineWidth=2.8;ctx.stroke();
+    ctx.lineWidth=2;ctx.fillStyle=C.panel;ctx.beginPath();ctx.ellipse(X(0),Y(0.70),0.1*sc,0.1*sc,0,0,TAU);ctx.fill();
+    ctx.beginPath();ctx.arc(X(0),Y(0.70),0.1*sc,-HALF,HALF);ctx.strokeStyle=rgba(C.imp,1);ctx.stroke();ctx.beginPath();ctx.arc(X(0),Y(0.70),0.1*sc,HALF,HALF*3);ctx.strokeStyle=rgba(C.tur,1);ctx.stroke();
+    // lock-up piston, lining and damper spring
+    const pl=fillR(px,0.30,px+0.022,0.95,C.lock,0.85);fillR(px-0.018,0.78,px,0.93,C.lock,S.lam>0.5?1:0.5);
+    ctx.strokeStyle=rgba(C.lock,1);ctx.lineWidth=1.4;ctx.beginPath();const zx0=X(px+0.022),zx1=X(-0.315),zy=Y(0.62);ctx.moveTo(zx0,zy);for(let i=1;i<=8;i++)ctx.lineTo(lerp(zx0,zx1,i/8),zy+(i%2?-1:1)*0.025*sc*(i<8?1:0));ctx.stroke();
+    ctx.beginPath();ctx.moveTo((pl[0]+pl[2])/2,Y(0.30));ctx.lineTo(X(-0.27),Y(0.24));ctx.stroke();
+    // cover (turns with the engine)
+    ctx.beginPath();ctx.moveTo(X(-0.06),Y(1.05));ctx.lineTo(X(-0.42),Y(1.05));ctx.quadraticCurveTo(X(-0.55),Y(1.05),X(-0.55),Y(0.92));ctx.lineTo(X(-0.55),Y(0.12));ctx.lineTo(X(-0.63),Y(0.12));ctx.lineTo(X(-0.63),Y(0.005));ctx.strokeStyle=rgba(C.imp,1);ctx.lineWidth=3.6;ctx.stroke();
+  }
+  // fluid particles (vortex loop), same in both halves
+  for(const p of PS){const t=-HALF+TAU*p.s,rho=0.19+p.u*0.055,x=X(rho*1.1*Math.cos(t)),r=0.70+rho*Math.sin(t);
+    for(let hh=0;hh<2;hh++){const y=oy-(hh?-1:1)*r*sc,q=p.q,i=hh*2;
+      if(q[i]===q[i]){const dx=x-q[i],dy=y-q[i+1];if(dx*dx+dy*dy<900){ctx.strokeStyle=rgba(C.atf,0.45);ctx.lineWidth=2.6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(q[i],q[i+1]);ctx.lineTo(x,y);ctx.stroke();}}
+      ctx.fillStyle=rgba(C.atf,0.95);ctx.beginPath();ctx.arc(x,y,2.4,0,TAU);ctx.fill();q[i]=x;q[i+1]=y;}}
+  const Y=r=>oy-r*sc;
+  const lx=X(-0.72);
+  callout(ctx,X(-0.5),Y(1.03),lx,Y(1.04),'Cover',C.imp,'end',c);
+  callout(ctx,X(-0.24),Y(0.84),lx,Y(0.78),'Turbine',C.tur,'end',c);
+  callout(ctx,X(px+0.011),Y(0.55),lx,Y(0.52),'Lock-up',C.lock,'end',c);
+  callout(ctx,X(0.24),Y(0.92),X(0.42),Y(1.1),'Impeller (pump)',C.imp,'start',c);
+  callout(ctx,X(0.13),Y(0.5),X(0.5),Y(0.7),S.held?'Stator: locked':'Stator: free',C.sta,'start',c);
+  callout(ctx,X(0.09),Y(0.272),X(0.5),Y(0.43),'One-way clutch',C.sta,'start',c);
+  callout(ctx,X(1.0),Y(-0.21),X(0.96),Y(-0.44),'Fixed shaft',C.steel,'center',c);
+  callout(ctx,X(1.0),Y(0.04),X(1.0),Y(0.15),'To gearbox',C.tur,'end',c);
+  ctx.font=`500 13px ${FONT}`;ctx.fillStyle=C.mute;ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText('Engine',X(-0.85),Y(-0.26));
+}
+
+/* ---------- 9. One-way roller clutch ---------- */
+function drawClu(c){
+  const ctx=c.ctx,w=c.w,h=c.h;ctx.clearRect(0,0,w,h);
+  const cx=w/2,cy=h/2,R=Math.min(w,h)*0.48,Ri=R*0.5,rr=R*0.1,N=8,A=S.aS,span=TAU/N*0.62;
+  const surf=u=>Ri+2*rr*(1.3-0.4*u);
+  ctx.beginPath();ctx.arc(cx,cy,R,0,TAU);ctx.closePath();let first=true;
+  for(let k=N-1;k>=0;k--){const c0=A+TAU*k/N-span/2;const pts=[];pts.push([c0+span+0.05,Ri+rr*0.25]);for(let i=10;i>=0;i--){const u=i/10;pts.push([c0+u*span,surf(u)]);}pts.push([c0-0.02,Ri+rr*0.25]);
+    for(const [a,r] of pts){const x=cx+Math.cos(a)*r,y=cy+Math.sin(a)*r;if(first){ctx.moveTo(x,y);first=false;}else ctx.lineTo(x,y);}}
+  ctx.closePath();ctx.fillStyle=rgba(C.sta,0.85);ctx.fill('evenodd');
+  ctx.beginPath();ctx.arc(cx,cy,Ri,0,TAU);ctx.fillStyle=rgba(C.steel,1);ctx.fill();
+  ctx.save();ctx.clip();ctx.strokeStyle=rgba(C.steel.map(v=>v*0.6),1);ctx.lineWidth=1;for(let i=-10;i<=10;i++){ctx.beginPath();ctx.moveTo(cx+i*6-Ri,cy+Ri);ctx.lineTo(cx+i*6+Ri,cy-Ri);ctx.stroke();}ctx.restore();
+  ctx.beginPath();ctx.arc(cx,cy,Ri*0.4,0,TAU);ctx.fillStyle=C.panel;ctx.fill();
+  for(let k=0;k<N;k++){const c0=A+TAU*k/N-span/2,a=c0+S.uR*span,x=cx+Math.cos(a)*(Ri+rr),y=cy+Math.sin(a)*(Ri+rr);
+    const aEnd=a-rr/(Ri+rr);ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.beginPath();
+    for(let i=0;i<=8;i++){const an=lerp(c0+0.03,aEnd,i/8),rad=Ri+rr+(i&&i<8?(i%2?1:-1)*rr*0.45:0);i?ctx.lineTo(cx+Math.cos(an)*rad,cy+Math.sin(an)*rad):ctx.moveTo(cx+Math.cos(an)*rad,cy+Math.sin(an)*rad);}ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,rr,0,TAU);ctx.fillStyle=S.held?rgba(C.atf,1):C.bg;ctx.fill();ctx.strokeStyle=C.ink;ctx.lineWidth=1.2;ctx.stroke();
+    const sp=-A*(Ri/rr)*0.5;ctx.beginPath();ctx.moveTo(x-Math.cos(sp)*rr*0.7,y-Math.sin(sp)*rr*0.7);ctx.lineTo(x+Math.cos(sp)*rr*0.7,y+Math.sin(sp)*rr*0.7);ctx.stroke();}
+}
+/* ---------- 10. The loop unrolled: angles stay true, blade speeds stay equal across rows ---------- */
+let ROLL=null;const RP=[];
+function rollOut(w,h){
+  const seg=[],bl={};let mp=0;
+  const wheel=(row,id,a,b,bi,bo,key)=>{const n=26,pts=[],th=[];let pr=null,t0=0;
+    for(let i=0;i<=n;i++){const f=lerp(a,b,i/n),t=lerp(row[0],row[1],f),s=shellPt(t),k=corePt(t),x=(s[0]+k[0])/2,r=(s[1]+k[1])/2,tb=Math.tan(lerp(bi,bo,f));
+      if(pr){const dm=Math.hypot(x-pr[0],r-pr[1])/((r+pr[1])/2);mp+=dm;t0+=Math.tan(lerp(bi,bo,(f+pr[2])/2))*dm;}pr=[x,r,f];seg.push([mp,id,f,r,tb]);pts.push(mp);th.push(t0);}
+    bl[key]={m:pts,th};};
+  const gap=(id,r,len)=>{for(let i=1;i<4;i++){mp+=len/4;seg.push([mp,id,i/4,r,0]);}mp+=len/4;};
+  const ai=Math.atan(G.tpi),at=Math.atan(G.tti),as=Math.atan(G.tsi);
+  wheel(ROW.imp,0,0.56,1,ai,D.ap*DEG,'top');gap(1,RX,0.13);wheel(ROW.tur,2,0,1,at,D.at*DEG,'tur');gap(3,RI,0.2);
+  {const n=20,p=[],th=[];let t0=0;for(let i=0;i<=n;i++){const f=i/n;if(i){const dm=2*STX/0.55/n;mp+=dm;t0+=Math.tan(lerp(as,D.as*DEG,f-0.5/n))*dm;}seg.push([mp,4,f,0.55,Math.tan(lerp(as,D.as*DEG,f))]);p.push(mp);th.push(t0);}bl.sta={m:p,th};}
+  gap(5,RI,0.2);wheel(ROW.imp,0,0,0.42,ai,D.ap*DEG,'bot');
+  const R=h/mp,NY=260,T={R,w,h,NY,row:new Int8Array(NY+1),f:new Float32Array(NY+1),r:new Float32Array(NY+1),tb:new Float32Array(NY+1),bl};let j=0;
+  for(let i=0;i<=NY;i++){const m=mp*i/NY;while(j<seg.length-2&&seg[j+1][0]<m)j++;const a=seg[j],b=seg[j+1],q=clamp((m-a[0])/((b[0]-a[0])||1),0,1),k=q<0.5?a:b,same=a[1]===b[1];
+    T.row[i]=k[1];T.f[i]=same?lerp(a[2],b[2],q):k[2];T.r[i]=lerp(a[3],b[3],q);T.tb[i]=same?lerp(a[4],b[4],q):k[4];}
+  // stator blades as solid aerofoils
+  const s=bl.sta,n=s.m.length-1,pitch=TAU/D.Zs,Tk=Math.min(0.11,pitch*0.24),L=[],Q=[];
+  for(let i=0;i<=n;i++){const a=Math.max(0,i-1),b=Math.min(n,i+1);let dx=s.th[b]-s.th[a],dy=s.m[b]-s.m[a];const l=Math.hypot(dx,dy);dx/=l;dy/=l;const hh=naca(i/n,Tk)+0.004;L.push([s.th[i]-dy*hh,s.m[i]+dx*hh]);Q.push([s.th[i]+dy*hh,s.m[i]-dx*hh]);}
+  T.sta=L.concat(Q.reverse());T.Tk=Tk;return T;
+}
+function rollMove(dt){ // fluid specks carried through the unrolled rows
+  const T=ROLL;if(!T)return;const n=T.w>420?66:44;while(RP.length<n)RP.push({x:Math.random()*T.w,y:Math.random()*T.h});RP.length=n;
+  const st=S.k*dt,vk=S.v*RX/G.Rp;
+  for(const p of RP){const i=clamp(p.y/T.h*T.NY|0,0,T.NY),o=omAt(T.row[i],T.f[i],T.tb[i],T.r[i]);p.x+=o*st*T.R;p.y+=vk/T.r[i]*st*T.R;
+    if(p.y>T.h+4){p.y=-3;p.x=Math.random()*T.w;}else if(p.y<-4){p.y=T.h+3;p.x=Math.random()*T.w;}
+    if(p.x>T.w+30)p.x-=T.w+60;else if(p.x<-30)p.x+=T.w+60;}
+}
+function drawCas(c){
+  const ctx=c.ctx,w=c.w,h=c.h,rc=w>520?150:94,W0=w-rc;ctx.clearRect(0,0,w,h);
+  if(!ROLL||ROLL.w!==W0||ROLL.h!==h)ROLL=rollOut(W0,h);const T=ROLL,R=T.R,B=T.bl;
+  const band=(k,col)=>{const b=B[k];ctx.fillStyle=rgba(col,C.dark?0.13:0.09);ctx.fillRect(0,b.m[0]*R,w,(b.m[b.m.length-1]-b.m[0])*R);};
+  band('top',C.imp);band('tur',C.tur);band('sta',C.sta);band('bot',C.imp);
+  ctx.save();ctx.beginPath();ctx.rect(0,0,W0,h);ctx.clip();
+  const row=(k,Z,ang,col)=>{const b=B[k],p=TAU/Z*R;let x=((ang*R)%p+p)%p-3*p;ctx.strokeStyle=rgba(col,1);ctx.lineWidth=3;ctx.lineCap='butt';ctx.lineJoin='round';
+    for(;x<W0+3*p;x+=p){ctx.beginPath();for(let i=0;i<b.m.length;i++)ctx.lineTo(x+b.th[i]*R,b.m[i]*R);ctx.stroke();}};
+  // the impeller appears twice, so its lower part continues the same blades
+  row('top',D.Zp,S.aI,C.imp);row('bot',D.Zp,S.aI,C.imp);row('tur',D.Zt,S.aT,C.tur);
+  {const p=TAU/D.Zs*R;let x=((S.aS*R)%p+p)%p-2*p;ctx.fillStyle=rgba(C.sta,S.held?1:0.55);for(;x<W0+2*p;x+=p){ctx.beginPath();for(const q of T.sta)ctx.lineTo(x+q[0]*R,q[1]*R);ctx.closePath();ctx.fill();}}
+  // where the fluid would go with no stator in its way
+  if(S.held&&S.v>0.05&&S.ct/S.v<0.15){const t=clamp(S.ct/S.v,-3,3),y0=B.tur.m[B.tur.m.length-1]*R+2,y1=B.bot.m[0]*R-2,x0=W0*(w>520?0.72:0.8),x1=x0+t*(y1-y0);
+    ctx.setLineDash([4,5]);ctx.strokeStyle=C.ink;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle=C.ink;const a=Math.atan2(y1-y0,x1-x0);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-Math.cos(a-0.4)*9,y1-Math.sin(a-0.4)*9);ctx.lineTo(x1-Math.cos(a+0.4)*9,y1-Math.sin(a+0.4)*9);ctx.fill();
+    T.no=[x1,y1+13];}else T.no=null;
+  const st=0.5/7*S.k,vk=S.v*RX/G.Rp,pr=TAU/D.Zs,th=B.sta.th;ctx.lineCap='round';
+  const round=(x,i)=>{if(T.row[i]!==4)return x;const f=T.f[i],q=f*(th.length-1),j=Math.min(th.length-2,q|0),t=lerp(th[j],th[j+1],q-j),d=(x/R-S.aS-t)/pr,p=d-Math.round(d),m=Math.min(0.3,(naca(f,T.Tk)+0.018)/pr);return x+(Math.sign(p)*(m+Math.abs(p)*(1-2*m))-p)*pr*R;}; // steer streaks round the solid blades
+  for(const p of RP){let x=p.x,y=p.y;for(let j=0;j<7;j++){const i=clamp(y/h*T.NY|0,0,T.NY),o=omAt(T.row[i],T.f[i],T.tb[i],T.r[i]),nx=x-o*st*R,ny=y-vk/T.r[i]*st*R;
+      const i2=clamp(ny/h*T.NY|0,0,T.NY);ctx.strokeStyle=rgba(C.atf,0.95*(1-j/7));ctx.lineWidth=2.9-j*0.3;ctx.beginPath();ctx.moveTo(round(x,i),y);ctx.lineTo(round(nx,i2),ny);ctx.stroke();x=nx;y=ny;}}
+  ctx.restore();
+  const mid=k=>(B[k].m[0]+B[k].m[B[k].m.length-1])/2*R;
+  if(T.no)tag(ctx,clamp(T.no[0],60,W0-60),T.no[1],'without a stator',null,'center',c);
+  tag(ctx,6,14,`Impeller → ${f0(S.we*RPMK)} rpm`,C.imp,'start',c);
+  tag(ctx,6,mid('tur'),S.wt*RPMK<20?'Turbine held still':`Turbine → ${f0(S.wt*RPMK)} rpm`,C.tur,'start',c);
+  tag(ctx,6,mid('sta'),S.locked?'Stator spins along':S.held?'Stator locked':`Stator → ${f0(S.ws*RPMK)} rpm`,C.sta,'start',c);
+  tag(ctx,6,h-13,'Back into the impeller',C.imp,'start',c);
+  // pushes: the two backward arrows together are exactly as long as the forward one
+  ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(W0+0.5,0);ctx.lineTo(W0+0.5,h);ctx.stroke();
+  ctx.fillStyle=C.mute;ctx.font=`600 13px ${FONT}`;ctx.textAlign='left';ctx.textBaseline='middle';const hx=W0+12;if(rc>120)ctx.fillText('Fluid pushes on it',hx,14);else{ctx.fillText('Fluid',hx,12);ctx.fillText('pushes',hx,27);}
+  const Tt=S.locked?0:S.Tt,Tp=S.locked?0:S.Tp,Ts=S.held?S.Ts:0,ref=Math.max(1,MET.TR0*tFull(MET.stall)),Lm=(rc-26)*clamp(Math.sqrt(Math.abs(Tt)/ref),0.35,1),x0=hx,qs=Math.abs(Tt)>0.5?Lm*Ts/Tt:0,big=v=>uT(Math.abs(v));
+  const put=(y,a,b,t,col)=>{ctx.font=`700 16px ${FONT}`;ctx.fillStyle=C.ink;ctx.textAlign='left';ctx.textBaseline='middle';if(Math.abs(b-a)>6)arrow(ctx,a,y-8,b,6,rgba(col,1));ctx.fillText(t,x0,y+(Math.abs(b-a)>6?14:0));};
+  if(Math.abs(Tt)<0.5){for(const k of ['tur','sta'])put(mid(k),0,0,'no push',C.mute);put(mid('bot')-6,0,0,'no push',C.mute);}
+  else{put(mid('tur'),Tt>0?x0:x0+Lm,Tt>0?x0+Lm:x0,big(Tt),C.tur);
+    put(mid('sta'),x0+qs,x0,Ts>0.5?tS():'no push',C.sta);
+    put(mid('bot')-6,Tp>0?x0+Lm:x0+qs,Tp>0?x0+qs:x0+Lm,big(Tp),C.imp);}
+}
+
+/* ---------- 11. Riding on one blade of each row ---------- */
+const NZ=[0,0,0];
+function noseOf(k){
+  const v=Math.max(0,S.v),[cc,u,tb,bo]=k===0?[S.cp,S.wt*G.Rp,G.tti,D.at]:k===1?[S.ct,S.ws*G.Rt,G.tsi,D.as]:[S.cs,S.we*G.Rs,G.tpi,D.ap],w=cc-u,inc=w-v*tb;
+  return {v,c:cc,u,w,ab:Math.atan(tb),aw:Math.atan2(w,Math.max(v,1e-6)),bo:bo*DEG,inc,flat:Math.abs(inc)<0.06*Math.max(3,S.we*G.Rs)};
+}
+function drawNose(c,k){
+  const ctx=c.ctx,w=c.w,h=c.h;ctx.clearRect(0,0,w,h);const q=noseOf(k),col=[C.tur,C.sta,C.imp][k],wide=w>250,cx=w*(wide?0.33:0.5),y0=h*0.43,H=h*0.66,pitch=clamp(w*0.27,46,84)*(k===1?1.12:1),flow=!S.locked&&S.drive&&q.v>0.05;
+  const n=22,cam=camber(q.ab,lerp(q.ab,q.bo,0.8),H,n),bx=y=>{const t=clamp((y-y0)/H*n,0,n),i=Math.min(n-1,t|0);return cx+lerp(cam[i][0],cam[i+1][0],t-i);};
+  const blade=(dx,a)=>{ctx.beginPath();if(k===1){const T=0.17*H,L=[],Q=[];for(let i=0;i<=n;i++){const p=cam[Math.max(0,i-1)],r=cam[Math.min(n,i+1)];let ex=r[0]-p[0],ey=r[1]-p[1];const l=Math.hypot(ex,ey);const s=(naca(i/n*0.8,T)+1)/l;L.push([cam[i][0]-ey*s,cam[i][1]+ex*s]);Q.push([cam[i][0]+ey*s,cam[i][1]-ex*s]);}for(const p of L.concat(Q.reverse()))ctx.lineTo(cx+dx+p[0],y0+p[1]);ctx.closePath();ctx.fillStyle=rgba(col,a);ctx.fill();}
+    else{for(const p of cam)ctx.lineTo(cx+dx+p[0],y0+p[1]);ctx.strokeStyle=rgba(col,a);ctx.lineWidth=7;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();}};
+  for(let i=-5;i<=5;i++)if(i)blade(i*pitch,0.28);
+  if(flow){
+    const ta=clamp(Math.tan(q.aw),-3.2,3.2),sp=pitch/3,off=k===1?0.085*H+3:7;ctx.lineCap='round';ctx.setLineDash([9,8]);ctx.lineDashOffset=-NZ[k]%17;
+    for(let i=-13;i<=12;i++){const xi=cx+(i+0.5)*sp;ctx.beginPath();ctx.moveTo(xi-(y0+12)*ta,-12);let x=xi,y=y0-6;x-=6*ta;ctx.lineTo(x,y);const cell=Math.floor(i/3)+1; // which passage this line belongs to
+      while(y<h+8){y+=5;const u=sst((y-y0+6)/(H*0.26)),t=clamp((y-y0)/H,0,1),tb=Math.tan(lerp(q.ab,lerp(q.ab,q.bo,0.8),t));x+=5*lerp(ta,tb,u);if(y>y0+2){const lo=bx(y)+(cell-1)*pitch+off,hi=bx(y)+cell*pitch-off;x=clamp(x,Math.min(lo,hi),Math.max(lo,hi));}ctx.lineTo(x,y);}
+      const near=i===0||i===-1;ctx.strokeStyle=rgba(C.atf,near?1:0.5);ctx.lineWidth=near?2.6:1.7;ctx.stroke();}
+    ctx.setLineDash([]);
+  }
+  blade(0,1);
+  if(flow&&!q.flat){ // red patch: the side of the nose that takes the hit
+    const d=Math.sign(q.inc),r=11+15*clamp(Math.abs(q.inc)/(0.9*Math.max(6,S.we*G.Rs)),0,1),y=y0+H*0.09,x=bx(y)-d*(k===1?0.06*H:4),g=ctx.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,rgba(C.atf,0.85));g.addColorStop(1,rgba(C.atf,0));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();}
+  const net=!flow?0:k===0?S.Tt:k===1?(S.held?-S.Ts:0):-S.Tp;
+  if(Math.abs(net)>0.5){const d=Math.sign(net),L=(wide?24:18)+(wide?34:20)*Math.sqrt(clamp(Math.abs(net)/Math.max(1,MET.TR0*tFull(MET.stall)),0,1)),y=y0+H*0.42,x=bx(y)+d*(k===1?0.10*H+3:6);arrow(ctx,x,y,x+d*L,wide?7:6,C.ink);}
+  if(flow&&wide){ // velocity triangle: c = u + w
+    const xs=[0,q.u,q.c],a=Math.min(...xs),b=Math.max(...xs),s=Math.min(w*0.27/Math.max(b-a,1),h*0.34/Math.max(q.v,1)),X=v=>w-14-w*0.27+(v-a)*s,yt=h-16-q.v*s,yb=h-16;
+    ctx.fillStyle=C.bg;ctx.globalAlpha=0.94;ctx.beginPath();ctx.roundRect(w-34-w*0.27,yt-22,w*0.27+30,q.v*s+34,8);ctx.fill();ctx.globalAlpha=1;ctx.strokeStyle=C.line;ctx.lineWidth=1;ctx.stroke();
+    const vec=(x0,y0,x1,y1,cl,lw)=>{const l=Math.hypot(x1-x0,y1-y0);if(l<3)return;const ex=(x1-x0)/l,ey=(y1-y0)/l;ctx.strokeStyle=ctx.fillStyle=cl;ctx.lineWidth=lw;ctx.lineCap='butt';ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1-ex*7,y1-ey*7);ctx.stroke();ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-ex*9-ey*4.5,y1-ey*9+ex*4.5);ctx.lineTo(x1-ex*9+ey*4.5,y1-ey*9-ex*4.5);ctx.fill();};
+    vec(X(0),yt,X(q.u),yt,rgba(col,1),2.4);vec(X(0),yt,X(q.c),yb,C.mute,1.8);vec(X(q.u),yt,X(q.c),yb,rgba(C.atf,1),2.6);
+    ctx.font=`700 14px ${FONT}`;ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.textBaseline='middle';
+    if(Math.abs(q.u*s)<14)ctx.fillText('c = w',(X(0)+X(q.c))/2+(q.c<0?24:-24),(yt+yb)/2);
+    else{const mx=(X(0)+X(q.u)+X(q.c))/3,my=(2*yt+yb)/3,out=(x0,y0,x1,y1,t)=>{const l=Math.hypot(x1-x0,y1-y0)||1;let nx=-(y1-y0)/l,ny=(x1-x0)/l;const cx=(x0+x1)/2,cy=(y0+y1)/2;if((cx-mx)*nx+(cy-my)*ny<0){nx=-nx;ny=-ny;}ctx.fillText(t,cx+nx*10,cy+ny*10);};
+      out(X(0),yt,X(q.u),yt,'u');out(X(0),yt,X(q.c),yb,'c');out(X(q.u),yt,X(q.c),yb,'w');}
+  }
+  if(!flow)tag(ctx,w/2,h*0.2,S.locked?'no flow':S.drive?'almost no flow':'flow reversed',null,'center',c);
+}
+/* ---------- 12. Units ---------- */
+const U={us:false};
+const uT=v=>U.us?`${f0(v*0.737562)}\u00a0lb·ft`:`${f0(v)}\u00a0N·m`,uTn=v=>U.us?v*0.737562:v,uTs=()=>U.us?'lb·ft':'N·m';
+const uP=k=>{const q=U.us?k*1.34102:k;return (q<9.95?q.toFixed(1):f0(q))+(U.us?'\u00a0hp':'\u00a0kW');};
+const uV=k=>U.us?`${f0(k/1.609344)}\u00a0mph`:`${f0(k)}\u00a0km/h`,uKn=K=>f0(U.us?K*1.164397:K),uKs=()=>U.us?'rpm/√lb·ft':'rpm/√N·m';
+const tS=()=>`${f0(Math.round(uTn(S.Tt))-Math.round(uTn(S.Tp)))} ${uTs()}`; // stator share, consistent with the rounded turbine and impeller figures
+const uC=t=>U.us?`${f0(t*1.8+32)}\u00a0°F`:`${f0(t)}\u00a0°C`,uCn=t=>U.us?t*1.8+32:t;
+const uD=d=>`${f0(d)} mm · ${f1(d/25.4)} in`;
+
+/* ---------- 13. Charts ---------- */
+const dot=(ctx,x,y,col,r)=>{ctx.beginPath();ctx.arc(x,y,r+2,0,TAU);ctx.fillStyle=C.bg;ctx.fill();ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=col;ctx.fill();};
+const nice=v=>[50,100,150,200,250,300,400,500,600,700,800,1000,1200,1400,1600,2000].find(q=>q>=v)||2400;
+const tickStep=m=>[10,20,25,50,100,200,250,500].find(s=>m/s<=5.01)||500;
+function axes(ctx,m,W,H,xt,yt,X,Y,xl,yl){
+  ctx.strokeStyle=C.grid;ctx.lineWidth=1;ctx.font=`500 13px ${FONT}`;ctx.fillStyle=C.mute;
+  for(const t of yt){const y=Math.round(Y(t[0]))+0.5;ctx.beginPath();ctx.moveTo(m.l,y);ctx.lineTo(m.l+W,y);ctx.stroke();ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(t[1],m.l-7,y);}
+  ctx.textAlign='center';ctx.textBaseline='top';for(const t of xt)ctx.fillText(t[1],X(t[0]),m.t+H+7);
+  ctx.strokeStyle=C.mute;ctx.beginPath();ctx.moveTo(m.l,m.t+H+0.5);ctx.lineTo(m.l+W,m.t+H+0.5);ctx.stroke();
+  if(xl){ctx.textAlign='right';ctx.fillText(xl,m.l+W,m.t+H+24);}
+  if(yl){ctx.textAlign='left';ctx.textBaseline='bottom';ctx.fillText(yl,4,m.t-9);}
+}
+function hover(ctx,x,m,H,c,lines){
+  ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+0.5,m.t);ctx.lineTo(x+0.5,m.t+H);ctx.stroke();
+  ctx.font=`600 13.5px ${FONT}`;const bw=Math.max(...lines.map(l=>ctx.measureText(l).width))+18,bh=lines.length*18+12,bx=x+bw+12>c.w?x-bw-8:x+8;
+  ctx.fillStyle=C.bg;ctx.strokeStyle=C.line;ctx.beginPath();ctx.roundRect(bx,m.t+4,bw,bh,7);ctx.fill();ctx.stroke();
+  ctx.fillStyle=C.ink;ctx.textAlign='left';ctx.textBaseline='top';lines.forEach((l,i)=>ctx.fillText(l,bx+9,m.t+11+i*18));
+}
+let YM=500;const stallBox=c=>{const m={l:46,r:20,t:32,b:44},W=c.w-m.l-m.r,H=c.h-m.t-m.b;return {m,W,H,X:n=>m.l+n/8000*W,Y:t=>m.t+H*(1-clamp(t,0,YM*1.03)/YM)};};
+function fitYM(){const d=nice(uTn(E.pk)*1.22);YM=U.us?d/0.737562:d;}
+function drawStall(c){
+  const ctx=c.ctx;ctx.clearRect(0,0,c.w,c.h);const {m,W,H,X,Y}=stallBox(c),top=uTn(YM),st=tickStep(top),yt=[];for(let t=0;t<=top+0.1;t+=st)yt.push([U.us?t/0.737562:t,f0(t)]);
+  axes(ctx,m,W,H,c.w<460?[[0,'0'],[2000,'2,000'],[4000,'4,000'],[6000,'6,000'],[8000,'8,000']]:[0,1,2,3,4,5,6,7,8].map(q=>[q*1000,q?`${q},000`:'0']),yt,X,Y,'Engine speed, rpm',`Torque, ${uTs()}`);
+  ctx.save();ctx.beginPath();ctx.rect(m.l,m.t-3,W,H+3);ctx.clip();
+  const line=(fn,col,lw,dash,to)=>{ctx.setLineDash(dash||[]);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.beginPath();for(let n=0;n<=to;n+=40){const t=fn(n),y=m.t+H*(1-t/YM);ctx.lineTo(X(n),y);if(t>YM*1.1)break;}ctx.stroke();ctx.setLineDash([]);};
+  ctx.fillStyle=rgba(C.imp,0.08);ctx.beginPath();ctx.moveTo(X(400),Y(0));for(let n=400;n<=E.red;n+=50)ctx.lineTo(X(n),Y(tFull(n)));ctx.lineTo(X(E.red),Y(0));ctx.fill();
+  if(RV.k!=='same')line(n=>(n/RV.met.K0)**2,C.mute,1.7,[6,5],8000);
+  line(n=>(n/MET.K0)**2,C.ink,2.4,null,8000);line(tFull,rgba(C.imp,1),2.8,null,E.red);
+  if(E.red%1000){ctx.setLineDash([3,4]);ctx.strokeStyle=rgba(C.imp,0.7);ctx.lineWidth=1.6;ctx.beginPath();for(let n=E.red;n<=Math.min(8000,Math.ceil(E.red/1000)*1000);n+=20)ctx.lineTo(X(n),Y(tFull(n)));ctx.stroke();ctx.setLineDash([]);}
+  ctx.strokeStyle=rgba(C.imp,0.6);ctx.setLineDash([3,4]);ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(X(E.red)+0.5,Y(tFull(E.red)));ctx.lineTo(X(E.red)+0.5,Y(0));ctx.stroke();ctx.setLineDash([]);
+  ctx.restore();
+  const sT=s=>Math.min(tFull(s),YM),lab=(K,t0,name,left)=>{const t=Math.min(t0,(7900/K)**2),n=K*Math.sqrt(t);tag(ctx,X(n)+(left?-9:9),Y(t),name,null,left?'end':'start',c);};
+  const loose=RV.k!=='same'&&RV.met.K0>MET.K0;
+  if(RV.k!=='same'){lab(RV.met.K0,YM*0.94,RV.n,!loose);if(RV.met.stall<7990)dot(ctx,X(RV.met.stall),Y(sT(RV.met.stall)),C.mute,3.5);}
+  lab(MET.K0,YM*0.94,RV.k==='same'?'Converter at stall':'Your design',loose||RV.k==='same');
+  const ne=S.we*RPMK;if(ne>600){ctx.beginPath();ctx.arc(X(Math.min(ne,8000)),Y(Math.max(0,S.Te)),5,0,TAU);ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.stroke();const right=ne>MET.stall*0.75;tag(ctx,X(Math.min(ne,7600))+(right?10:-10),Math.min(Y(Math.max(0,S.Te))+(right?16:-16),m.t+H-13),'now',null,right?'start':'end',c);}
+  if(MET.stall<7990){dot(ctx,X(MET.stall),Y(sT(MET.stall)),rgba(C.atf,1),6);ctx.strokeStyle=rgba(C.atf,1);ctx.setLineDash([4,4]);ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(X(MET.stall)+0.5,Y(sT(MET.stall))+9);ctx.lineTo(X(MET.stall)+0.5,m.t+H);ctx.stroke();ctx.setLineDash([]);tag(ctx,X(MET.stall)+(MET.stall<5600?7:-7),m.t+H-16,`Stall ${f0(MET.stall)} rpm`,C.atf,MET.stall<5600?'start':'end',c);}
+  if(c.hx!==null&&dragI<0&&c.hx>m.l&&c.hx<m.l+W){const n=(c.hx-m.l)/W*8000;hover(ctx,c.hx,m,H,c,[`${f0(n)} rpm`,`engine ${n<=E.red?uT(tFull(n)):'past the limiter'}`,`converter takes ${uT((n/MET.K0)**2)}`]);}
+}
+function drawCur(c){
+  const ctx=c.ctx,w=c.w,h=c.h;ctx.clearRect(0,0,w,h);const m={l:46,r:14,t:32,b:44},gap=40,W=w-m.l-m.r,H1=(h-m.t-m.b-gap)/2,cur=MET.cur,rv=RV.k==='same'?null:RV.met.cur;
+  const tm=Math.max(2.5,Math.ceil(Math.max(MET.TR0,rv?RV.met.TR0:0)*2+0.1)/2),X=s=>m.l+s*W,m2={l:m.l,r:m.r,t:m.t+H1+gap,b:m.b},Y1=t=>m.t+H1-(t-0.5)/(tm-0.5)*H1,Y2=e=>m2.t+H1-e*H1,y1=[];
+  for(let t=0.5;t<=tm+1e-6;t+=0.5)y1.push([t,t.toFixed(1)]);
+  axes(ctx,m,W,H1,[],y1,X,Y1,null,'Torque ratio, ×');axes(ctx,m2,W,H1,[0,.2,.4,.6,.8,1].map(q=>[q,q?q.toFixed(1):'0']),[[0,'0'],[.5,'50%'],[1,'100%']],X,Y2,'Speed ratio, turbine ÷ impeller','Efficiency');
+  const sc=MET.srC;ctx.fillStyle=rgba(C.sta,C.dark?0.12:0.08);ctx.fillRect(X(sc),m.t,W*(1-sc),H1);ctx.fillRect(X(sc),m2.t,W*(1-sc),H1);
+  const pl=(q,Y,i,col,lw,d)=>{ctx.setLineDash(d||[]);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.beginPath();for(const p of q)ctx.lineTo(X(p[0]),Y(p[i]));ctx.stroke();ctx.setLineDash([]);};
+  pl([[0,0,0],[1,1,1]],Y2,2,C.mute,1.2,[2,4]);if(rv){pl(rv,Y1,1,C.mute,1.7,[6,5]);pl(rv,Y2,2,C.mute,1.7,[6,5]);}pl(cur,Y1,1,C.ink,2.4);pl(cur,Y2,2,C.ink,2.4);
+  const cp=sc>0.99?'stator never freewheels':sc<0.02?'stator always free':`stator lets go at ${f2(sc)}`;tag(ctx,X(sc)-(sc>0.4?6:-6),m.t+12,cp,C.sta,sc>0.4?'end':'start',c);
+  const plain=()=>tag(ctx,X(0.27),Y2(0.27)+17,'without a stator',null,'start',c),on=S.drive&&!S.locked&&S.wt*RPMK>5,s=S.locked?1:Math.min(S.sr,0.996);
+  if(on||S.locked){const i=Math.min(99,Math.floor(s*100)),f=s*100-i,a=cur[i],b=cur[i+1]||a,tr=S.locked?1:lerp(a[1],b[1],f),ef=S.locked?1:lerp(a[2],b[2],f),col=rgba(S.locked?C.lock:C.atf,1),rt=X(s)>m.l+W-90;
+    ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(X(s)+0.5,Y1(tr));ctx.lineTo(X(s)+0.5,m2.t+H1);ctx.stroke();plain();dot(ctx,X(s),Y1(tr),col,5.5);dot(ctx,X(s),Y2(ef),col,5.5);
+    tag(ctx,X(s)+(rt?-10:10),Y1(tr)+(tr>1.5?20:-18),S.locked?'lock-up':`now ×${f2(tr)}`,null,rt?'end':'start',c);tag(ctx,X(s)+(rt?-10:10),Y2(ef)+22,`${f0(ef*100)}%`,null,rt?'end':'start',c);}else plain();
+  if(c.hx!==null&&c.hx>m.l&&c.hx<m.l+W){const q=(c.hx-m.l)/W,i=Math.min(99,Math.floor(q*100)),f=q*100-i,a=cur[i],b=cur[i+1];hover(ctx,c.hx,m,H1*2+gap,c,[`speed ratio ${f2(q)}`,`torque ×${f2(lerp(a[1],b[1],f))}`,`efficiency ${f0(lerp(a[2],b[2],f)*100)}%`]);}
+}
+let LA=null,LB=null;
+function drawLog(c){
+  const ctx=c.ctx;ctx.clearRect(0,0,c.w,c.h);if(!LB)return;const m={l:52,r:14,t:46,b:44},W=c.w-m.l-m.r,H=c.h-m.t-m.b,A=LA&&RV.k!=='same'?LA:null;
+  const tE=Math.max(LB.end[0],A?A.end[0]:0),tM=Math.ceil(tE+0.2),nM=Math.ceil(Math.max(LB.top,A?A.top:0,E.red)/1000)*1000,X=t=>m.l+t/tM*W,Y=n=>m.t+H*(1-n/nM),xs=c.w<520?4:2,xt=[],yt=[];
+  for(let t=0;t<=tM;t+=xs)xt.push([t,String(t)]);for(let n=0;n<=nM;n+=nM>6000||H<230?2000:1000)yt.push([n,f0(n)]);
+  axes(ctx,m,W,H,xt,yt,X,Y,'Time from release, s','rpm');
+  const L=LB.log;ctx.fillStyle=rgba(C.atf,C.dark?0.22:0.15);ctx.beginPath();for(const q of L)ctx.lineTo(X(q[0]),Y(q[1]));for(let i=L.length-1;i>=0;i--)ctx.lineTo(X(L[i][0]),Y(Math.min(L[i][2],nM)));ctx.fill();
+  const ln=(G0,i,col,lw,d)=>{ctx.setLineDash(d||[]);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.beginPath();for(const q of G0)ctx.lineTo(X(q[0]),Y(Math.min(q[i],nM)));ctx.stroke();ctx.setLineDash([]);};
+  if(A){ln(A.log,1,C.mute,1.6,[6,4]);ln(A.log,2,C.mute,1.6,[2,4]);}
+  ln(L,2,rgba(C.tur,1),2.4);ln(L,1,rgba(C.imp,1),2.4);
+  ctx.font=`600 13px ${FONT}`;ctx.textBaseline='bottom';LB.sp.forEach((p,i)=>{if(c.w<520&&(i===1||i===3))return;const x=X(p[0]+LB.t0);ctx.strokeStyle=C.mute;ctx.lineWidth=1;ctx.setLineDash([2,3]);ctx.beginPath();ctx.moveTo(x+0.5,m.t-4);ctx.lineTo(x+0.5,m.t+H);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=C.mute;ctx.textAlign=i===LB.sp.length-1?'right':'center';ctx.fillText(MARKS[i][0],x+(i===LB.sp.length-1?8:0),m.t-7);});
+  const at=S.play?S.play.t:null;if(at!==null){const x=X(Math.min(at,tM));ctx.strokeStyle=C.ink;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x,m.t);ctx.lineTo(x,m.t+H);ctx.stroke();}
+  if(c.hx!==null&&c.hx>m.l&&c.hx<m.l+W){const t=(c.hx-m.l)/W*tM,q=L[Math.min(L.length-1,Math.round(t/0.02))];if(t<=LB.end[0]+0.05)hover(ctx,c.hx,m,H,c,[`${f2(q[0])} s, gear ${q[6]}`,`engine ${f0(q[1])} rpm`,`turbine ${f0(q[2])} rpm`,`slip ${f0(100*Math.max(0,1-q[2]/q[1]))}%`,`torque ×${f2(q[5])}`,uV(q[3])]);}
+}
+
+const clockT=s=>s<90?`${f0(s)}\u00a0s`:`${s<600?f1(s/60).replace('.0',''):f0(s/60)}\u00a0min`;
+function forecast(k,sec){const T={...TF},n=S.we*RPMK,N=150,dt=sec/N,m=(D.D/265)**3,o=[[0,T.c,T.s]];for(let i=1;i<=N;i++){for(let j=0;j<3;j++)heatStep(T,S.heat,S.qg||1,n,S.kmh||0,dt/3,k,m);o.push([i*dt,Math.min(T.c,400),Math.min(T.s,400)]);}return o;}
+const passT=(k=K)=>{const T={...TF},n=S.we*RPMK,m=(D.D/265)**3;if(T.c>=LIMC||T.s>=LIMS)return 0;const e=settleT(S.heat,S.qg||1,n,S.kmh||0,k);if(e.c<LIMC&&e.s<LIMS)return null;for(let t=0;t<3600;){const dt=t<30?0.25:2;heatStep(T,S.heat,S.qg||1,n,S.kmh||0,dt,k,m);t+=dt;if(T.c>=LIMC||T.s>=LIMS)return t;}return null;}; // seconds until a limit is passed, or null
+function drawHeat(c){
+  const ctx=c.ctx;ctx.clearRect(0,0,c.w,c.h);const m={l:44,r:14,t:32,b:44},W=c.w-m.l-m.r,H=c.h-m.t-m.b,p=passT(),sec=p===null?900:[30,60,120,300,600,900].find(q=>q>=p*2.2)||900;
+  const lo=60,hi=200,X=t=>m.l+t/sec*W,Y=t=>m.t+H*(1-(clamp(t,lo-5,hi+8)-lo)/(hi-lo)),yt=(U.us?[150,200,250,300,350]:[60,80,100,120,140,160,180,200]).map(q=>[U.us?(q-32)/1.8:q,String(q)]),dt=(c.w<460?{30:10,60:20,120:40,300:60,600:120,900:300}:{30:5,60:10,120:20,300:60,600:60,900:180})[sec],xt=[];for(let t=0;t<=sec;t+=dt)xt.push([t,String(sec<=120?t:t/60)]);
+  axes(ctx,m,W,H,xt,yt,X,Y,sec<=120?'Seconds from now, if nothing changes':'Minutes from now, if nothing changes',U.us?'Fluid, °F':'Fluid, °C');
+  ctx.save();ctx.beginPath();ctx.rect(m.l,m.t,W,H);ctx.clip();ctx.fillStyle=rgba(C.atf,C.dark?0.16:0.09);ctx.fillRect(m.l,m.t,W,Y(LIMC)-m.t);
+  const ln=(q,i,col,lw,d)=>{ctx.setLineDash(d||[]);ctx.strokeStyle=col;ctx.lineWidth=lw;ctx.lineJoin='round';ctx.beginPath();for(const a of q)ctx.lineTo(X(a[0]),Y(a[i]));ctx.stroke();ctx.setLineDash([]);};
+  ln([[0,LIMC],[sec,LIMC]],1,rgba(C.atf,0.8),1.3,[3,4]);ln([[0,LIMS],[sec,LIMS]],1,C.mute,1.2,[3,4]);
+  const a=forecast(K,sec),b=K.n?forecast({...K,n:0},sec):null;if(b){ln(b,1,C.mute,1.7,[6,5]);ln(b,2,C.mute,1.7,[6,5]);}ln(a,2,C.ink,2.4);ln(a,1,rgba(C.atf,1),2.6);ctx.restore();
+  // names at the right end, pushed apart so they never overlap
+  const z=a[a.length-1],L=[[z[1],`Leaving converter ${z[1]>=300?'300+':uC(z[1])}`,C.atf],[z[2],`Sump ${uC(z[2])}`,C.inkA]];if(b){const y=b[b.length-1];L.push([y[2],`Sump, no air cooler ${uC(y[2])}`,C.steel]);}
+  const ys=L.map(q=>({y:clamp(Y(q[0])-(q[0]===z[1]?14:-14),m.t+12,m.t+H-12),q})).sort((q,r)=>q.y-r.y);for(let i=1;i<ys.length;i++)ys[i].y=Math.max(ys[i].y,ys[i-1].y+25);for(let i=ys.length-1;i>=0;i--){ys[i].y=Math.min(ys[i].y,m.t+H-12-(ys.length-1-i)*25);}
+  ctx.font=`600 13px ${FONT}`;const lim=(t,name)=>{const w=ctx.measureText(name).width+12,y=Y(t),curves=[[a,1],[a,2]].concat(b?[[b,1],[b,2]]:[]); // slide the limit's name along its line to a spot no curve crosses
+    let x=m.l+6;for(let q=0;q<1;q+=0.04){const x0=m.l+6+q*(W-w-12);if(curves.every(([z,i])=>z.every(p=>X(p[0])<x0-4||X(p[0])>x0+w+4||Math.abs(Y(p[i])-y)>15))&&ys.every(l=>Math.abs(l.y-y)>23||m.l+W-6-(ctx.measureText(l.q[1]).width+22)>x0+w+6)){x=x0;break;}}tag(ctx,x,y,name,null,'start',c);};
+  lim(LIMC,`Converter limit ${uC(LIMC)}`);lim(LIMS,`Sump limit ${uC(LIMS)}`);
+  for(const {y,q} of ys)tag(ctx,m.l+W-6,y,q[1],q[2],'end',c);
+  if(c.hx!==null&&c.hx>m.l&&c.hx<m.l+W){const t=(c.hx-m.l)/W*sec,i=Math.min(150,Math.round(t/sec*150));hover(ctx,c.hx,m,H,c,[`in ${clockT(a[i][0])}`,`leaving converter ${uC(a[i][1])}`,`sump ${uC(a[i][2])}`].concat(b?[`no air cooler: ${uC(b[i][1])}, sump ${uC(b[i][2])}`]:[]));}
+}
+/* ---------- 14. Interface ---------- */
+let tour=null,frameN=0,dragI=-1,SAVED=null;const RV={k:'high',n:'High stall',g:null,met:null};
+const setP=(id,on)=>$(id).setAttribute('aria-pressed',on?'true':'false');
+const paint=el=>el.style.setProperty('--p',((el.value-el.min)/(el.max-el.min)*100)+'%');
+const dirty=(...k)=>{for(const i of k.length?k:Object.keys(CV))CV[i].dirty=true;wake=4;};
+const same=(a,b)=>['D','Zp','ap','Zt','at','Zs','as'].every(k=>a[k]===b[k]);
+const rad=v=>`${v>0?'+':''}${v}°`;
+const TOUR=[
+  {d:7,set:{brake:true,lockReq:false,load:0,target:750,slow:false},cam:{},t:()=>'Idle in Drive with the brake held. The cover and impeller (amber) turn with the engine and stir the fluid, but gently. The brakes easily hold the turbine (blue).'},
+  {d:8,set:{target:9999},cam:{},t:()=>`Stall test: full throttle, brake still on. The engine can only climb to ${f0(MET.stall)} rpm, where the converter absorbs all the torque it makes. All that power goes into heating the fluid.`},
+  {d:8,set:{brake:false,target:3200,slow:true},cam:{zoom:1.75,fk:0.9,part:'sta',yaw:0.72,pit:0.2,cut:1},t:()=>'Brake off, in slow motion. Fluid leaves the slow turbine heading backward and hits the front of the stator blades (teal). The one-way clutch locks, its rollers turn red, and the stator turns the fluid forward again.'},
+  {d:8,set:{load:0},cam:{zoom:1.75,fk:0.9,part:'sta',yaw:0.72,pit:0.2,cut:1},t:()=>`At about ${f0(MET.srC*100)}% of impeller speed the fluid arrives from behind the stator blades instead. The rollers let go and the stator spins along: torque multiplication is over.`},
+  {d:6,set:{slow:false,target:2200},cam:{},t:()=>'Cruising: torque in equals torque out, and a few percent of slip turns into heat.'},
+  {d:7,set:{lockReq:true},cam:{e:0,zoom:1.25,yaw:0.5},t:()=>'Lock-up, with the converter closed up. The violet piston clamps against the cover on the left, so turbine and engine turn as one. No slip, no circulation.'},
+  {d:8,set:{lockReq:false,target:750},cam:{},t:()=>'Lift off. The car now drives the turbine faster than the engine turns, the flow runs backward, and the converter gives gentle engine braking.'}];
+const SCEN={stall:{brake:true,lockReq:false,target:9999,load:0,slow:false},pull:{brake:false,lockReq:false,target:3000,load:2,slow:false,wt:0},cruise:{brake:false,lockReq:false,target:2200,load:0,slow:false},lock:{brake:false,lockReq:true,target:2200,load:0,slow:false},coast:{brake:false,lockReq:false,target:750,load:0,slow:false}};
+let goal=null;const CAM=['yaw','pit','zoom','e','fk','cut'];
+function camGo(q){if(!V3)return;const h=V3.home;goal={yaw:q.yaw??h.yaw,pit:q.pit??h.pit,zoom:q.zoom??1,e:q.e??h.e,fk:q.fk??0,cut:q.cut??0,part:q.part||null};}
+function camTick(dt){if(!goal||!V3)return;const v=V3.view,k=1-Math.exp(-dt*4.5);let off=0;for(const a of CAM){v[a]+=(goal[a]-v[a])*k;off=Math.max(off,Math.abs(goal[a]-v[a]));}if(goal.part)v.fx=OFF[goal.part]*v.e;if(off<0.002){for(const a of CAM)v[a]=goal[a];goal=null;}pullUI();wake=4;}
+function pullUI(){if(!V3)return;const p=$('pull');p.value=Math.round(V3.view.e*100);paint(p);const v=V3.view,h=V3.home;$('bView').hidden=view!=='3d'||(Math.abs(v.yaw-h.yaw)+Math.abs(v.pit-h.pit)+Math.abs(v.zoom-1)+v.fk+v.cut<0.02&&!K.pos);}
+function sync(){
+  const r=$('rpm');r.max=E.red;S.target=clamp(S.target,700,E.red);r.value=S.target;paint(r);setP('bBrake',S.brake);setP('bLock',S.lockReq);setP('bSlow',S.slow);
+  $('loadN').textContent=LOADS[S.load].n;setP('v3d',view==='3d');setP('vcut',view==='cut');$('pullBox').hidden=view!=='3d';$('cGL').style.visibility=view==='3d'&&V3?'visible':'hidden';$('hint').hidden=view!=='3d'||!V3||!!tour;gripUI();$('bTour').textContent=tour?'Stop the tour':'Guided tour';$('bPause').textContent=S.paused?'Play':'Pause';pullUI();wake=4;}
+function applyStep(){const st=TOUR[tour.i];S.play=null;Object.assign(S,st.set);if(view==='3d')camGo(st.cam);sync();ui();}
+function tourNext(){if(!tour)return;tour.i++;tour.t=0;if(tour.i>=TOUR.length)tourEnd();else applyStep();}
+function tourEnd(){if(!tour)return;tour=null;S.slow=false;camGo({});sync();ui();}
+function user(){if(tour)tourEnd();if(S.play){S.play=null;S.target=clamp(S.we*RPMK,900,E.red);}}
+const PH={
+  idle:{c:'--mute',t:'Idle, turbine stopped',d:()=>S.brake?'The impeller stirs the fluid gently and the brakes easily hold the turbine. Release the brake and the car would creep.':`Idle puts ${uT(S.Tt)} on the turbine, not enough to move this load. Add throttle.`},
+  stall:{c:'--atf',t:'Stall: most torque, no movement',d:()=>`${S.brake?'The brake holds the turbine':'The load is too heavy to move'}, so the stator is locked and output torque is ${f2(S.tr)}× engine torque. ${S.limited?`Full throttle gets no further than ${f0(S.we*RPMK)} rpm: that is the stall speed.`:''}`},
+  mult:{c:'--imp',t:'Torque multiplication',d:()=>`The turbine trails the impeller by ${f0(100*(1-S.sr))}%. The stator is locked and its reaction adds ${tS()}, so the gearbox gets ${f2(S.tr)}× engine torque.`},
+  coupling:{c:'--sta',t:'Coupling, 1 : 1',d:()=>`The turbine runs at ${f0(100*S.sr)}% of impeller speed. The stator freewheels, torque in equals torque out, and the ${f1(100*(1-S.sr))}% slip becomes heat.`},
+  engage:{c:'--lock',t:'Lock-up clutch closing',d:()=>'The piston is pressing against the cover and slip is falling to zero.'},
+  lock:{c:'--lock',t:'Lock-up, direct drive',d:()=>'The turbine is clamped to the cover: no slip, no circulation, about 100% efficiency. The fluid just turns with the housing.'},
+  coast:{c:'--tur',t:'Coasting, engine braking',d:()=>`The turbine (${f0(S.wt*RPMK)} rpm) is driving the impeller (${f0(S.we*RPMK)} rpm). The flow runs backward and the stator freewheels.`}};
+function ui(){
+  const ne=S.we*RPMK,nt=S.wt*RPMK,ph=phase(),P=PH[ph];
+  $('rpmAct').textContent=f0(ne);$('rpmLim').textContent=S.limited&&!S.play?`Full throttle, can't reach ${f0(S.target)}`:'';
+  $('gNe').innerHTML=`${f0(ne)}<i>rpm</i>`;$('gTe').textContent=`${uT(S.Te)} in`;
+  $('gNt').innerHTML=`${f0(nt)}<i>rpm</i>`;$('gTt').textContent=`${uT(Math.max(0,S.Tout))} out`;
+  $('gSl').textContent=S.drive?`${(100*(1-S.sr)).toFixed(S.sr>0.9?1:0)}%`:'overrun';$('gSr').textContent=S.drive?`speed ratio ${f2(S.sr)}`:'turbine is faster';
+  $('gTr').textContent=S.drive?`×${f2(S.tr)}`:'–';$('gTm').textContent=S.locked?'direct drive':!S.drive?'coasting':S.held?'multiplying':'no multiplication';
+  $('gSt').textContent=S.locked?'Spinning':S.held?'Locked':'Free';$('gSs').textContent=S.held?`holds ${tS()}`:`${f0(S.ws*RPMK)} rpm`;
+  const over=TF.c>=LIMC||TF.s>=LIMS;$('gTp').innerHTML=`${TF.c>=299?'300+':f0(uCn(TF.c))}<i>${U.us?'°F':'°C'}</i>`;$('gTs').textContent=`sump ${uC(TF.s)}`;$('tTemp').classList.toggle('hot',over);coolUI(over);
+  const out=S.Pin*S.eff,brk=!S.drive&&!S.locked;
+  if(brk){$('pwA').innerHTML=`Engine braking: <b>${uP(Math.max(0,-S.Tt*S.wt/1000))}</b> taken from the car`;$('pwB').textContent='';$('pwO').style.width='0%';$('pwH').style.width='0%';}
+  else{$('pwA').innerHTML=`<b>${uP(out)}</b> to the gearbox, ${f0(S.eff*100)}%`;$('pwB').innerHTML=`<b>${uP(S.heat)}</b> lost as heat`;const a=S.Pin>0.05?S.eff*100:0;$('pwO').style.width=a+'%';$('pwH').style.width=(S.Pin>0.05?100-a:0)+'%';}
+  const box=$('phase');$('phC').style.setProperty('--c',`var(${S.play?'--ink':P.c})`);
+  if(tour){$('phT').textContent=P.t;$('phS').textContent=`Tour, step ${tour.i+1} of ${TOUR.length}`;$('phD').textContent=TOUR[tour.i].t();$('tourBtns').hidden=false;}
+  else if(S.play){const q=S.play.q||[0,0,0,0,0,1,1];$('phT').textContent=S.play.done?'Across the line':`Launch, gear ${q[6]}`;$('phS').textContent='';$('phD').textContent=`${f1(q[0])} s, ${U.us?f0(q[4]/FT)+' ft':f0(q[4])+' m'}, ${uV(q[3])}. Slip ${f0(100*(1-S.sr))}%, torque ×${f2(S.tr)}. ${S.held?'Stator locked and multiplying.':'Stator freewheeling.'}`;$('tourBtns').hidden=true;}
+  else{$('phT').textContent=P.t;$('phS').textContent='';$('phD').textContent=(over?`The fluid is past its limit${ph==='stall'?': let off now.':'. Ease off, lock up or fit a bigger cooler.'} `:'')+P.d()+(S.lockReq&&!S.locked&&S.lam<0.02?' Lock-up is requested. It closes above about 1,100 turbine rpm, brake off, once slip is small.':'');$('tourBtns').hidden=true;}
+  // stator section
+  let t,d,cl;
+  if(ph==='lock'){t='Lock-up: nothing to redirect';d='With the clutch closed there is no slip, so the fluid stops circulating. The stator just turns with everything else.';cl='--lock';}
+  else if(brk){t='Coasting: the flow runs backward';d='The turbine now drives the impeller, so the fluid circulates the other way and the one-way clutch lets the stator freewheel.';cl='--tur';}
+  else if(S.held){t=`Stator locked, adding ${tS()}`;d=`Fluid leaves the turbine heading ${S.ct<0?'backward, against the rotation':'only slightly forward'}. The curved stator blades turn it forward before it re-enters the impeller. Turning the fluid forward pushes the stator backward, so its clutch locks it to the gearbox case. The case pushing back is where the extra torque comes from.`;cl='--atf';}
+  else{t='Stator freewheeling';d=`The turbine has reached ${f0(100*S.sr)}% of impeller speed, so the fluid leaves it already moving forward. It hits the stator blades from behind, the clutch lets go, and the stator spins at ${f0(S.ws*RPMK)} rpm. With nothing pushing back, there is no extra torque.`;cl='--sta';}
+  $('howT').textContent=t;$('howD').textContent=d;$('howC').style.setProperty('--c',`var(${cl})`);
+  $('bal').innerHTML=S.locked?'The lock-up clutch carries all the torque. The fluid pushes on nothing.':brk?`The turbine pushes the fluid with <b>${uT(-S.Tt)}</b>, and that turns the engine: engine braking.`:
+    `Forward push on the turbine <b>${uT(S.Tt)}</b> = backward push on the impeller <b>${uT(S.Tp)}</b>${S.held?` + backward push on the stator <b>${tS()}</b>`:', and nothing on the stator'}. The push on the impeller is the load the engine feels.`;
+  if(CV.cN0.vis||CV.cN1.vis||CV.cN2.vis)noseText(brk);
+}
+/* cooling */
+const boxOf=p=>U.us?`${f1(328/25.4)} × ${f1(2+0.329*p)} × ${f1(43/25.4)} in`:`328 × ${f0((2+0.329*p)*25.4)} × 43 mm`,btuK=p=>`${f0(btuOf(p)/1000)}k`;
+function coolUI(over){
+  const h=S.hb;if(!h)return;const p=passT(),e=settleT(S.heat,S.qg||1,S.we*RPMK,S.kmh||0),tot=Math.max(0.05,S.heat+(S.qg||0)),out=h.rad+h.air+h.box;
+  const fate=p===0?'It is past the limit now.':p===null?`Hold this and it settles at ${uC(e.c)}.`:`Hold this and it is too hot in ${clockT(p)}.`;
+  $('ckN').textContent=K.n?`Taking ${uP(Math.max(0,h.air))} out of the fluid. ${fate}`:`Radiator${K.rad?' only':' bypassed too'}. ${fate}`;$('ckN').classList.toggle('bad',p!==null);
+  if(!CV.cHeat.vis)return;
+  const up=out<tot*0.97,dn=out>tot*1.03;$('coolD').innerHTML=`Right now slip makes <b>${uP(S.heat)}</b> of heat and the gears add ${uP(S.qg||0)}. ${out<0?'The warm radiator is even heating the fluid.':`The coolers and the case take away <b>${uP(out)}</b>`}${out<0?'':up?', less than what goes in, so the fluid keeps heating up.':dn?', more than what goes in, so the fluid is cooling down.':'. That is in balance, so the temperature holds.'}`;
+  const parts=[['hA',h.air],['hR',h.rad],['hB',h.box],['hF',tot-Math.max(0,h.air)-Math.max(0,h.rad)-Math.max(0,h.box)]],sum=parts.reduce((a,q)=>a+Math.max(0,q[1]),0)||1;for(const [i,v] of parts){$(i).style.width=Math.max(0,v)/sum*100+'%';$(i+'t').textContent=i==='hR'&&v<-0.05?'warms it':uP(Math.max(0,v));}
+  const km=160000*2**(-Math.max(0,(e.s*1.8+32-175))/20);$('heatD').textContent=p===null?`Held like this, the fluid leaves the converter at ${uC(e.c)} and the sump sits at ${uC(e.s)}. ${e.s>OKS?`Above ${uC(OKS)} it ages fast: by the usual rule it would last about ${U.us?f0(km/1609.34/100)*100+' miles':''}${U.us?'':NF.format(km>5000?Math.round(km/1000)*1000:Math.round(km/100)*100)+' km'}.`:'That is inside the normal range.'}`:p===0?`The fluid is already past its limit. ${S.wt*RPMK<20&&S.heat>20?'Lift off the throttle, then let it idle in neutral to cool.':'Cut the slip now: drop a gear, lock up, or ease off the throttle.'}`:S.wt*RPMK<20&&S.heat>20?`In a stall the heat arrives far faster than any cooler can take it away. The fluid passes the limit in about ${clockT(Math.max(p,1))} with or without the air cooler. That is why a stall test is kept to about 5 seconds.`:`Held like this, the fluid passes its limit in about ${clockT(Math.max(p,1))}. Less slip is the best fix: rev higher in a lower gear, lock up, or use a tighter converter.`;
+  CV.cHeat.dirty=true;
+}
+function coolSet(){for(const i of ['ck','cn']){$(i).value=K.n;paint($(i));}$('ock').textContent=K.n?`${K.n} plates`:'none';$('ocn').textContent=K.n?`${K.n} plates`:'none';$('ocs').textContent=K.n?`Rated ${f0(Math.round(btuOf(K.n)/100)*100)} BTU/h (${f1(btuOf(K.n)/3412.14)} kW), about ${boxOf(K.n)}${K.n>28?'. That is more than a single 28-plate core, so think of two coolers':''}`:'The gearbox relies on the radiator tank alone';$('ca').value=K.air;paint($('ca'));$('oca').textContent=uC(K.air);
+  for(const [i,on] of [['fOn',K.fan],['fOff',!K.fan],['rOn',K.rad],['rOff',!K.rad]])setP(i,on);needUI();ui();wake=4;}
+let HQ=[],hqT=0;const HT={};
+function heatJobs(all){ // heat each converter makes in each job, one converter at a time so sliders stay smooth
+  const l=[['mine',D]];if(SAVED)l.push(['saved',SAVED]);if(all||!HT.stock)for(const k in CONV)l.push([k,CONV[k]]);else for(const q of HQ)if(CONV[q[0]])l.push(q);HQ=l;clearTimeout(hqT);hqT=setTimeout(nextHeat,220);}
+function nextHeat(){const q=HQ.shift();if(!q){needUI();return;}const g=q[0]==='mine'?G:design({...DEF,...q[1]}),m=q[0]==='mine'?MET:metrics(g);HT[q[0]]=JOBS.map(j=>j.f(g,m));if(q[0]==='mine')needUI();hqT=setTimeout(nextHeat,12);}
+function needUI(){
+  const rows=[['mine','Your design',D.D]];if(SAVED)rows.push(['saved','Saved design',SAVED.D]);for(const k in CONV)rows.push([k,CONV[k].n,CONV[k].D]);if(!HT.mine)return;
+  $('need').innerHTML=`<table><thead><tr><th>Converter</th>${JOBS.map(j=>`<th>${j.n}</th>`).join('')}</tr></thead><tbody>${rows.map(([k,n,d])=>`<tr class="${k==='mine'?'me':''}"><th>${n}<small>${f0(d)} mm</small></th>${JOBS.map((j,i)=>{const h=HT[k]&&HT[k][i];if(!h)return '<td>…</td>';const r=sizeOf(h,j.kmh,j.max),ok=r.p>=0&&K.n>=r.p;
+    return r.p<0?`<td><span class="cell no"><b>Over 40</b><small>${uP(h.q)}<span class="big-only"> heat</span></small></span></td>`:`<td><button class="cell${ok?' ok':''}" data-n="${r.p}" aria-label="${n}, ${j.n}: ${r.p?r.p+' plates':'no air cooler needed'}${ok?', covered':''}"><b>${r.p||'None'}</b><small>${r.p?btuK(r.p)+' BTU<span class="big-only">/h</span>':'needed'}</small></button></td>`;}).join('')}</tr>`).join('')}</tbody></table>`;
+  const lk=sizeOf({q:0,out:37.7,n:2000},50).p,dr=HT.mine[3],d1=sizeOf(dr,5,80).p,d2=K.rad?sizeOf(dr,5,80,{...K,rad:false}).p:-1;$('needC').textContent=`Fewest plates that keep the sump at or below ${uC(OKS)}, the top of its normal range, with ${uC(K.air)} outside, ${K.fan?'the fan on':'no fan'} and lock-up open. For the strip the target is ${uC(80)}, so every pass starts alike. Shaded sizes are covered by the cooler you have fitted. Tap a size to fit it.`;
+  $('needN').textContent=`Traffic: stop and go at ${uV(15)}. Highway: a steady ${uV(100)}. Towing uphill: ${uV(50)} with ${uT(180)} at the turbine. Drag strip: a pass every 10 minutes, with 10 seconds on the brake first and the engine idling in between.`;
+  $('needL').textContent=lk<0?'':`With lock-up closed the converter makes no heat, and the same climb needs ${lk?`only ${lk} plate${lk>1?'s':''}`:'no air cooler'} with any of these converters.`+(d2>=0&&(d1<0||d2<d1)?` At the strip, bypassing the warm radiator tank cuts your design from ${d1<0?'over 40':d1} to ${d2} plates.`:'');
+}
+function skipAhead(sec){const n=S.we*RPMK,m=(D.D/265)**3;for(let t=0;t<sec;t+=0.5)heatStep(TF,S.heat,S.qg||1,n,S.kmh||0,0.5,K,m);TF.c=Math.min(TF.c,300);TF.s=Math.min(TF.s,250);ui();wake=4;}
+
+function noseText(brk){
+  const off=k=>{const q=noseOf(k);return {q,a:f0(Math.abs(q.aw-q.ab)/DEG)};};
+  if(S.locked||brk||S.v<0.05){const m=S.locked?'No slip, so no fluid comes at this blade.':brk?'The flow runs the other way while coasting.':'Hardly any flow.';for(const i of [0,1,2])$('nT'+i).textContent=m;return;}
+  let {q,a}=off(0);$('nT0').textContent=q.flat?`The fluid slides in cleanly, then the curve turns it backward. That pushes the turbine forward with ${uT(S.Tt)}.`:q.inc>0?`The fluid hits the back of the nose, ${a}° off, and the curve then turns it backward. Both push the turbine forward, ${uT(S.Tt)} in total.`:`The fluid hits the front of the nose, ${a}° off, which costs a little. The curve still turns it backward, so the turbine is pushed forward with ${uT(S.Tt)}.`;
+  ({q,a}=off(1));$('nT1').textContent=!S.held?`The fluid comes from behind and carries the blade along. The clutch is open, so the stator just spins at ${f0(S.ws*RPMK)} rpm.`:q.inc<0&&!q.flat?`The blade stands still. Fluid from the turbine hits the front of the nose, ${a}° off. Turning it forward pushes the blade backward, and the case holds ${tS()}.`:`The blade stands still. Its curve turns the fluid forward, which pushes the blade backward. The clutch locks and the case holds ${tS()}.`;
+  ({q,a}=off(2));$('nT2').textContent=q.flat?`The fluid slides in cleanly: the nose is shaped for this speed ratio. Speeding the fluid up loads the engine with ${uT(S.Tp)}.`:q.inc>0?`The stator has turned the fluid forward, so it hits the back of the nose, ${a}° off, and helps a little. Speeding it up again still loads the engine with ${uT(S.Tp)}.`:`The blade runs into slower fluid, front of the nose first, ${a}° off. Speeding that fluid up loads the engine with ${uT(S.Tp)}.`;
+}
+
+/* design lab */
+function setRival(){const q=RV.k==='saved'&&SAVED?SAVED:CONV[RV.k];if(!q||RV.k==='none'){RV.k='same';}
+  const src=RV.k==='same'?D:q;RV.n=RV.k==='saved'?'Saved design':RV.k==='same'?'':CONV[RV.k].n;RV.d=src;RV.g=design({...DEF,...src});RV.met=metrics(RV.g);}
+function rivalMenu(){const o=Object.keys(CONV).map(k=>[k,CONV[k].n]);if(SAVED)o.push(['saved','Saved design']);o.push(['none','Nothing']);$('rival').innerHTML=o.map(([k,n])=>`<option value="${k}">${n}</option>`).join('');$('rival').value=RV.k==='same'?'none':RV.k;}
+const pkRpm=()=>{let b=0,n=1000;for(let q=800;q<=E.red;q+=50){const t=tFull(q);if(t>b){b=t;n=q;}}return n;};
+const pkPow=()=>{let b=0,n=0;for(let q=1000;q<=E.red;q+=50){const p=tFull(q)*q/RPMK/1000;if(p>b){b=p;n=q;}}return [b,n];};
+function placeDots(){const c=CV.cStall;if(!c||!c.w)return;const {X,Y}=stallBox(c);document.querySelectorAll('.hdl').forEach((b,i)=>{const n=(i+1)*1000;b.hidden=n>=E.red+1000;b.style.left=X(n)+'px';b.style.top=Y(E.c[i])+'px';b.setAttribute('aria-valuenow',Math.round(uTn(E.c[i])));b.setAttribute('aria-valuetext',uT(E.c[i]));});}
+function designUI(){
+  for(const k of ['D','Zp','ap','Zt','at','Zs','as']){const el=$(k);el.value=D[k];paint(el);}
+  $('oD').textContent=uD(D.D);$('oZp').textContent=D.Zp;$('oZt').textContent=D.Zt;$('oZs').textContent=D.Zs;
+  $('oap').textContent=rad(D.ap)+(D.ap>0?' forward':D.ap<0?' back':' radial');$('oat').textContent=rad(D.at);$('oas').textContent=rad(D.as);
+  const tp=$('Tpk');tp.max=Math.max(1200,Math.ceil(E.pk));tp.value=E.pk;paint(tp);$('oTpk').textContent=uT(E.pk);$('eng').value=E.k;
+  const [pw,pn]=pkPow(),tn=pkRpm();$('engNote').textContent=`${uP(pw)} at ${f0(pn)} rpm. Drag the amber dots on the chart to match your own engine.`;
+  $('rSt').textContent=MET.stall>=7990?'8,000+':f0(MET.stall);$('rTr').textContent=`${f2(MET.TR0)} : 1`;$('rK').textContent=uKn(MET.K0);$('rKu').textContent=uKs();$('rCp').textContent=MET.srC>=0.99?'none':f2(MET.srC);$('rPe').textContent=`${f0(MET.peak*100)}%`;
+  const lo=tn-700,hi=tn-500,g=MET.stall<lo?`${f0(lo-MET.stall)} rpm below`:MET.stall>hi?`${f0(MET.stall-hi)} rpm above`:'inside';
+  $('stallCap').textContent=`The lines cross where the converter absorbs everything the engine makes: ${MET.stall>=7990?'beyond 8,000':f0(MET.stall)} rpm. For a performance build, a common target is 500 to 700 rpm below the torque peak, here ${f0(lo)} to ${f0(hi)} rpm. This one is ${g} that range.`;
+  $('curD').textContent=`Held still, the turbine gets ${f2(MET.TR0)}× engine torque. The gain fades as the turbine speeds up and is gone at a speed ratio of ${f2(MET.srC)}, where the stator lets go. Beyond that, efficiency simply equals the speed ratio.`+(RV.k==='same'?'':` Dashed: ${RV.n}, ${f2(RV.met.TR0)}× and stall at ${RV.met.stall>=7990?'over 8,000':f0(RV.met.stall)} rpm.`);
+  $('curveNote').innerHTML=`<b>Could the impeller blade be shaped to catch the fluid from behind at every speed?</b> No. Its nose already leans back ${f0(-Math.atan(G.tpi)/DEG)}°, so the fluid slides in cleanly at a speed ratio of about 0.6. The direction the fluid arrives from keeps changing as the turbine speeds up, and one fixed shape can only match one speed ratio.`;
+  placeDots();dirty();
+}
+let lauT=0,engDirty=true;
+function rebuild(geo=true){G=design(D);MET=metrics(G);ROLL=null;setRival();if(geo&&V3)V3.build();fitYMsoon();designUI();clearTimeout(lauT);lauT=setTimeout(runLaunch,70);heatJobs(engDirty);engDirty=false;keep();}
+function fitYMsoon(){if(dragI<0)fitYM();}
+function engChanged(){engFit();engDirty=true;rebuild(false);sync();}
+
+/* launch */
+function runLaunch(){
+  LB=launch(G,MET);LA=RV.k==='same'?null:launch(RV.g,RV.met);const A=LA,B=LB,me='Your design',cell=(q,i,s)=>q&&q.sp[i]?(s?uV(q.sp[i][1]).replace(/\s.*/,''):f2(q.sp[i][0])):'–',unit=U.us?'mph':'km/h';
+  const win=(i)=>{if(!A||!A.sp[i]||!B.sp[i])return [0,0];const d=A.sp[i][0]-B.sp[i][0];return [d<-0.004,d>0.004];};
+  const rows=[];MARKS.forEach(([n],i)=>{const [wa,wb]=win(i),et=i===4;rows.push(`<tr class="${et?'et':''}"><td>${n}</td>${A?`<td class="${wa?'win':''}">${cell(A,i)}</td>`:''}<td class="${wb?'win':''}">${cell(B,i)}</td></tr>`);if(i===2||i===4)rows.push(`<tr class="${i===4?'sep0':''}"><td>${unit}</td>${A?`<td>${cell(A,i,1)}</td>`:''}<td>${cell(B,i,1)}</td></tr>`);});
+  const ex=(n,f,k)=>`<tr class="${k||''}"><td>${n}</td>${A?`<td>${f(A)}</td>`:''}<td>${f(B)}</td></tr>`;
+  rows.push(ex(U.us?'0–60 mph':'0–100 km/h',q=>{const t=U.us?q.mph:q.kmh;return t?f1(t):'–';},'sep'),...(B.lim<0.25||(A&&A.lim<0.25)?[ex('Flash, rpm',q=>q.lim<0.25?f0(q.flash):'–')]:[]),ex('Finish slip',q=>f1(q.slip*100)+'%'),ex('Heat in fluid',q=>f0(q.heat)+' kJ'));
+  $('slip').innerHTML=`<table><thead><tr><th>Seconds</th>${A?`<th><b>${RV.n}</b>${f0(RV.d.D)} mm</th>`:''}<th><b>${me}</b>${f0(D.D)} mm</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  let h='Launch it',s='';
+  if(A&&A.sp[4]&&B.sp[4]){const d=A.sp[4][0]-B.sp[4][0],q=A.sp[0][0]-B.sp[0][0];
+    h=Math.abs(d)<0.015?`Your design and ${RV.n}: a dead heat`:d>0?`Your design beats ${RV.n} by ${f2(d)} s`:`${RV.n} beats your design by ${f2(-d)} s`;
+    s=(Math.abs(q)<0.01?'Level at 60 ft. ':`${q>0?'Your design':RV.n} is ${f2(Math.abs(q))} s quicker to 60 ft. `)+`At the finish yours slips ${f1(B.slip*100)}% and ${RV.n} ${f1(A.slip*100)}%; racers aim for about 5 to 8%.`;}
+  else if(B.sp[4])s=`Finish slip ${f1(B.slip*100)}%; racers aim for about 5 to 8%.`;
+  const l=B.lim;if(l>0.3)s+=` The tyres are the limit for ${f1(l)} s of the launch, so extra torque there is wasted.${V.tyre==='slick'?'':' Try stickier tyres.'}`;
+  $('lauH').textContent=h;$('lauD').textContent=s;$('legR').textContent=RV.k==='same'?'':`${RV.n}, engine and turbine`;$('legR').parentElement.hidden=RV.k==='same';dirty('cLog');
+}
+function carUI(){
+  for(const [id,k] of [['vm','m'],['vf','fd'],['vd','dia'],['vr','rpm']]){$(id).value=V[k];paint($(id));}
+  $('ovm').textContent=U.us?`${f0(V.m*2.20462)} lb`:`${f0(V.m)} kg`;$('ovf').textContent=`${f2(V.fd)} : 1`;$('ovd').textContent=`${V.dia} in`;$('ovr').textContent=V.rpm>=MET.stall?`full stall, ${f0(MET.stall)} rpm`:`${f0(V.rpm)} rpm`;$('vb').value=V.box;
+  document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===V.tyre));
+}
+function carChanged(){carUI();clearTimeout(lauT);lauT=setTimeout(runLaunch,60);heatJobs(true);keep();}
+function playTick(dt){const p=S.play,L=p.log;p.t+=dt;const q=p.t/0.02,i=Math.min(L.length-2,q|0),f=clamp(q-i,0,1),a=L[i],b=L[i+1],m=a.map((v,j)=>lerp(v,b[j],f));m[6]=a[6];p.q=m;p.done=q>=L.length-1;
+  S.we=m[1]/RPMK;S.wt=Math.min(m[2],m[1]*1.2)/RPMK;S.locked=false;S.lam=0;const r=fluid(G,S.we,S.wt);settle(r,Math.max(r.Tp,0),0,dt);S.limited=false;if(p.t>L[L.length-1][0]+2.5){S.play=null;S.target=2200;S.load=0;S.brake=false;S.lockReq=false;sync();}
+  if(CV.cLog.vis&&frameN%2===0)CV.cLog.dirty=true;}
+
+/* what the viewer set is kept in this browser and across new versions of the page */
+const KEY='tc-sim-2',snap=()=>({D:{...D},E:{k:E.k,c:[...E.c],red:E.red},V:{...V},us:U.us,rk:RV.k,sv:SAVED,target:S.target,load:S.load,K:{...K}});
+let keepT=0;function keep(){clearTimeout(keepT);keepT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(snap()));}catch(e){}},500);}
+const LIM={D:[200,310],Zp:[12,40],ap:[-30,30],Zt:[12,40],at:[-75,-35],Zs:[5,25],as:[10,65]};
+const okD=q=>q&&Object.keys(LIM).every(k=>Number.isFinite(q[k])&&q[k]>=LIM[k][0]&&q[k]<=LIM[k][1]);
+function restore(q){ // take back only what still makes sense
+  if(!q||typeof q!=='object')return;const pick=o=>Object.fromEntries(Object.keys(LIM).map(k=>[k,o[k]]));
+  if(okD(q.D))Object.assign(D,pick(q.D));if(okD(q.sv))SAVED=pick(q.sv);
+  if(q.E&&Array.isArray(q.E.c)&&q.E.c.length===8&&q.E.c.every(v=>Number.isFinite(v)&&v>=0&&v<3000)&&q.E.red>=3000&&q.E.red<=8000){E.c=q.E.c.slice();E.red=q.E.red;E.k=ENGS[q.E.k]?q.E.k:'own';}
+  if(q.V){for(const [k,a,b] of [['m',700,2500],['fd',2.5,5.2],['dia',22,33],['rpm',800,8000]])if(q.V[k]>=a&&q.V[k]<=b)V[k]=q.V[k];if(BOX[q.V.box])V.box=q.V.box;if(TYRE[q.V.tyre])V.tyre=q.V.tyre;}
+  if(q.K){if(q.K.n>=0&&q.K.n<=NMAX)K.n=Math.round(q.K.n);if(q.K.air>=0&&q.K.air<=55)K.air=q.K.air;if(Array.isArray(q.K.pos)&&q.K.pos.length===2&&q.K.pos.every(v=>Number.isFinite(v)&&Math.abs(v)<=6))K.pos=q.K.pos.slice();K.fan=q.K.fan!==false;K.rad=q.K.rad!==false;}
+  U.us=!!q.us;if(CONV[q.rk]||q.rk==='same'||(q.rk==='saved'&&SAVED))RV.k=q.rk;if(LOADS[q.load])S.load=q.load;if(q.target>=700&&q.target<=8000)S.target=q.target;
+}
+
+/* events */
+function bind(){
+  $('rpm').addEventListener('input',e=>{user();S.target=+e.target.value;paint(e.target);wake=4;keep();});
+  $('bBrake').onclick=()=>{user();S.brake=!S.brake;sync();};$('bLock').onclick=()=>{user();S.lockReq=!S.lockReq;sync();};$('bSlow').onclick=()=>{S.slow=!S.slow;sync();};
+  $('bLoad').onclick=()=>{user();S.load=(S.load+1)%LOADS.length;sync();keep();};
+  $('bPause').onclick=()=>{S.paused=!S.paused;sync();};
+  $('v3d').onclick=()=>{view='3d';if(!V3)load3D();sync();};$('vcut').onclick=()=>{view='cut';sync();};
+  $('pull').addEventListener('input',e=>{if(!V3)return;goal=null;V3.view.e=e.target.value/100;V3.view.fk=V3.view.cut=0;paint(e.target);pullUI();wake=4;});
+  $('bView').onclick=()=>{const e=V3.view.e;K.pos=null;V3.coolDrop();camGo({e});keep();};
+  $('bTour').onclick=()=>{if(tour){tourEnd();return;}tour={i:0,t:0};view='3d';applyStep();$('stage').scrollIntoView({behavior:'smooth',block:'start'});};$('tNext').onclick=tourNext;$('tStop').onclick=tourEnd;
+  document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{user();Object.assign(S,SCEN[b.dataset.s]);if(b.dataset.s==='coast'&&S.wt*RPMK<1500){S.wt=S.we=2400/RPMK;}sync();});
+  for(const k of Object.keys(LIM))$(k).addEventListener('input',e=>{D[k]=+e.target.value;rebuild(k!=='D');});
+  document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const q=CONV[b.dataset.p];for(const k in LIM)D[k]=q[k];rebuild();carUI();});
+  $('rival').onchange=e=>{RV.k=e.target.value==='none'?'same':e.target.value;rebuild(false);};
+  $('bSave').onclick=()=>{SAVED=Object.fromEntries(Object.keys(LIM).map(k=>[k,D[k]]));RV.k='saved';rebuild(false);rivalMenu();flash('bSave','Saved');};
+  $('bCopy').onclick=()=>{const [pw,pn]=pkPow(),t=['Torque converter spec (simulated)',`Diameter ${uD(D.D)}`,`Impeller ${D.Zp} blades, exit ${rad(D.ap)}`,`Turbine ${D.Zt} blades, exit ${rad(D.at)}`,`Stator ${D.Zs} blades, exit ${rad(D.as)}`,`Stall torque ratio ${f2(MET.TR0)} : 1`,`K-factor ${f0(MET.K0)} rpm/√N·m = ${f0(MET.K0*1.164397)} rpm/√lb·ft`,`Coupling point ${f2(MET.srC)}`,`Engine ${uT(E.pk)} peak at ${f0(pkRpm())} rpm, ${uP(pw)} at ${f0(pn)} rpm`,`Predicted stall ${f0(MET.stall)} rpm`].join('\n');
+    Promise.resolve().then(()=>navigator.clipboard.writeText(t)).then(()=>flash('bCopy','Copied'),()=>flash('bCopy','Copy blocked'));};
+  $('bFit').onclick=()=>{const n=pkRpm()-600,K=n/Math.sqrt(tFull(n));D.D=Math.round(clamp(D.D*(MET.K0/K)**0.4,200,310));rebuild();carUI();};
+  $('eng').onchange=e=>{const q=ENGS[e.target.value];if(q){E.k=e.target.value;E.c=[...q.c];E.red=q.red;engChanged();carUI();}else E.k='own';};
+  $('Tpk').addEventListener('input',e=>{const f=+e.target.value/E.pk;E.c=E.c.map(v=>v*f);engChanged();carUI();});
+  $('bDy').onclick=()=>{const p=[];for(const l of $('dy').value.split(/\n/)){const n=(l.replace(/\b(\d{1,3}),(\d{3})\b/g,'$1$2').match(/\d+(\.\d+)?/g)||[]).map(Number);if(n.length>1&&n[0]>=500&&n[0]<=12000&&n[1]>0&&n[1]<3000)p.push([n[0],U.us?n[1]/0.737562:n[1]]);}
+    p.sort((a,b)=>a[0]-b[0]);if(p.length<3){$('dyMsg').textContent='Needs at least three lines like "3000 355".';return;}
+    const a=p[0],z=p[p.length-1];E.c=E.c.map((_,i)=>{const n=(i+1)*1000;if(n<=a[0])return a[1]*(0.7+0.3*n/a[0]);if(n>=z[0])return Math.max(z[1]*0.4,z[1]*(1-0.14*(n-z[0])/1000));const j=p.findIndex(q=>q[0]>=n),l=p[j-1],r=p[j];return lerp(l[1],r[1],(n-l[0])/(r[0]-l[0]||1));});
+    E.red=clamp(Math.round(z[0]/100)*100,3000,8000);E.k='own';engChanged();carUI();$('dyMsg').textContent=`${p.length} points used, up to ${f0(E.red)} rpm.`;};
+  for(const [id,k] of [['vm','m'],['vf','fd'],['vd','dia'],['vr','rpm']])$(id).addEventListener('input',e=>{V[k]=+e.target.value;carChanged();});
+  $('vb').onchange=e=>{V.box=e.target.value;carChanged();};document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{V.tyre=b.dataset.t;carChanged();});
+  $('bPlay').onclick=()=>{if(!LB)return;if(tour)tourEnd();S.brake=false;S.lockReq=false;S.play={log:LB.log,t:0};view='3d';sync();$('stage').scrollIntoView({behavior:'smooth',block:'start'});};
+  for(const i of ['ck','cn'])$(i).addEventListener('input',e=>{K.n=+e.target.value;coolSet();keep();});$('ca').addEventListener('input',e=>{K.air=+e.target.value;coolSet();keep();});
+  for(const [i,k,v] of [['fOn','fan',true],['fOff','fan',false],['rOn','rad',true],['rOff','rad',false]])$(i).onclick=()=>{K[k]=v;coolSet();keep();};
+  $('need').addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b){K.n=+b.dataset.n;coolSet();keep();}});$('bSkip').onclick=()=>skipAhead(300);$('bCold').onclick=()=>{TF.c=88;TF.s=82;ui();wake=4;};
+  const units=us=>{U.us=us;setP('uM',!us);setP('uU',us);$('dyU').textContent=uTs();fitYM();designUI();carUI();runLaunch();coolSet();keep();};$('uM').onclick=()=>units(false);$('uU').onclick=()=>units(true);
+  // amber dots: drag, or arrow keys
+  const box=$('stallBox');for(let i=0;i<8;i++){const b=document.createElement('button');b.className='hdl';b.type='button';b.setAttribute('role','slider');b.setAttribute('aria-label',`Engine torque at ${f0((i+1)*1000)} rpm`);b.setAttribute('aria-valuemin','0');b.setAttribute('aria-valuemax','2000');box.append(b);
+    const set=t=>{E.c[i]=clamp(t,5,2400);E.k='own';engChanged();};
+    b.addEventListener('pointerdown',e=>{dragI=i;b.classList.add('on');b.setPointerCapture(e.pointerId);e.preventDefault();b.focus({preventScroll:true});});
+    b.addEventListener('pointermove',e=>{if(dragI!==i)return;const c=CV.cStall,g=stallBox(c),y=e.clientY-c.el.getBoundingClientRect().top;set((1-(y-g.m.t)/g.H)*YM);});
+    const up=()=>{if(dragI!==i)return;dragI=-1;b.classList.remove('on');fitYM();placeDots();dirty('cStall');carUI();};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+    b.addEventListener('keydown',e=>{const d={ArrowUp:5,ArrowRight:5,ArrowDown:-5,ArrowLeft:-5,PageUp:25,PageDown:-25}[e.key];if(d){e.preventDefault();set(E.c[i]+d);}});}
+  // the cooler: drag it, nudge it with the arrow keys, double-click to put it back
+  const gr=$('grip');let gp=null;gr.addEventListener('pointerdown',e=>{if(!V3)return;gp=[e.clientX,e.clientY];gr.setPointerCapture(e.pointerId);gr.classList.add('on');goal=null;e.preventDefault();});
+  gr.addEventListener('pointermove',e=>{if(!gp)return;V3.coolDrag(e.clientX-gp[0],e.clientY-gp[1]);gp=[e.clientX,e.clientY];$('hint').style.opacity=0;pullUI();wake=4;});
+  const gu=()=>{if(!gp)return;gp=null;gr.classList.remove('on');V3.coolDrop();keep();wake=4;};gr.addEventListener('pointerup',gu);gr.addEventListener('pointercancel',gu);
+  gr.addEventListener('dblclick',()=>{K.pos=null;V3.coolDrop();pullUI();keep();wake=4;});
+  gr.addEventListener('keydown',e=>{const d={ArrowLeft:[-14,0],ArrowRight:[14,0],ArrowUp:[0,-14],ArrowDown:[0,14]}[e.key];if(d&&V3){e.preventDefault();V3.coolDrag(...d);V3.coolDrop();pullUI();keep();wake=4;}});
+  // turn, pinch and keys on the 3D view
+  const el=$('cHero'),pt=new Map();let pin=0;
+  el.addEventListener('pointerdown',e=>{if(view!=='3d'||!V3)return;pt.set(e.pointerId,[e.clientX,e.clientY]);el.setPointerCapture(e.pointerId);goal=null;pin=0;});
+  el.addEventListener('pointermove',e=>{const p=pt.get(e.pointerId);if(!p)return;const v=V3.view,dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;
+    if(pt.size===1){v.yaw-=dx*0.0085;v.pit=clamp(v.pit+dy*0.007,-1.3,1.3);$('hint').style.opacity=0;}else{const [a,b]=[...pt.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pin)v.zoom=clamp(v.zoom*d/pin,0.7,4);pin=d;}pullUI();wake=4;});
+  const end=e=>{pt.delete(e.pointerId);pin=0;};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  el.addEventListener('wheel',e=>{if(!e.ctrlKey||!V3||view!=='3d')return;e.preventDefault();V3.view.zoom=clamp(V3.view.zoom*Math.exp(-e.deltaY*0.01),0.7,4);pullUI();wake=4;},{passive:false});
+  el.addEventListener('keydown',e=>{if(!V3||view!=='3d')return;const k={ArrowLeft:[-0.12,0,1],ArrowRight:[0.12,0,1],ArrowUp:[0,0.1,1],ArrowDown:[0,-0.1,1],'+':[0,0,1.12],'=':[0,0,1.12],'-':[0,0,0.89]}[e.key];if(!k)return;e.preventDefault();goal=null;const v=V3.view;v.yaw+=k[0];v.pit=clamp(v.pit+k[1],-1.3,1.3);v.zoom=clamp(v.zoom*k[2],0.7,4);pullUI();wake=4;});
+}
+function flash(id,t){const b=$(id),o=b.dataset.o||(b.dataset.o=b.textContent);b.textContent=t;clearTimeout(b._t);b._t=setTimeout(()=>{b.textContent=o;},1600);}
+
+/* ---------- 15. Start ---------- */
+let asked=false;
+function load3D(){if(asked)return;asked=true;const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';s.onload=()=>{V3=make3D($('cGL'));if(!V3){no3D();return;}
+    if(CV.cHero.w<520){V3.view.e=V3.home.e=0.7;}V3.theme();V3.build();fitCanvas(CV.cHero);sync();};s.onerror=no3D;document.head.append(s);}
+function no3D(){view='cut';$('v3d').disabled=true;$('v3d').textContent='3D not available';sync();}
+let last=0,lastUI=0,slowF=0;
+function draw(){
+  frameN++;const run=!S.paused,go=(id,fn,every)=>{const c=CV[id];if((c.vis||!c.once)&&c.w>0&&(c.dirty||(every&&run&&frameN%every===0))){c.dirty=false;c.once=true;fn(c);}};
+  go('cHero',drawHero,1);go('cCas',drawCas,1);go('cClu',drawClu,1);for(let i=0;i<3;i++)go('cN'+i,c=>drawNose(c,i),1);go('cStall',drawStall,3);go('cCur',drawCur,3);go('cLog',drawLog,0);go('cHeat',drawHeat,0);
+}
+function frame(now){
+  const raw=(now-last)/1000,dt=Math.min(0.05,Math.max(0,raw));last=now;camTick(dt);
+  if(!S.paused){const sd=dt*(S.slow?0.25:1);
+    if(S.play)playTick(sd);else{const n=Math.max(1,Math.ceil(sd/0.004));for(let i=0;i<n;i++)step(sd/n);}
+    S.k=0.012/(1+Math.max(S.we,S.wt)*0.002);S.aI+=S.we*S.k*sd;S.aT+=S.wt*S.k*sd;S.aS+=S.ws*S.k*sd;S.uR+=((S.held?0.76:0.26)-S.uR)*Math.min(1,sd*8);
+    if(V3&&CV.cHero.vis&&view==='3d')V3.move(sd);else flat(sd);if(CV.cCas.vis)rollMove(sd);if(CV.cN0.vis||CV.cN2.vis)for(let i=0;i<3;i++){const q=noseOf(i);NZ[i]+=Math.hypot(q.w,q.v)*S.k*sd*900;}
+    if(tour){tour.t+=dt;if(tour.t>=TOUR[tour.i].d)tourNext();}}
+  if(!S.paused||wake>0){if(S.paused)dirtyHero();draw();if(wake>0)wake--;}
+  if(now-lastUI>110){ui();lastUI=now;}
+  if(V3&&CV.cHero.vis&&view==='3d'&&raw<0.5){slowF=slowF*0.95+raw*0.05;if(slowF>0.034&&dprCap>1){dprCap=dprCap>1.5?1.5:1;slowF=0.016;V3.size(CV.cHero.w,CV.cHero.h,dpr());}}
+  requestAnimationFrame(frame);
+}
+const dirtyHero=()=>{for(const k in CV)CV[k].dirty=true;};
+const PS=[];for(let i=0;i<64;i++)PS.push({s:(i+Math.random())/64,u:Math.random()*2-1,q:[NaN,NaN,NaN,NaN]});
+function flat(dt){const d=S.v/0.30*S.k*dt*0.9;for(const p of PS)p.s=(p.s+d+1)%1;}
+let begun=false;
+function start(data){
+  if(begun)return;begun=true;let q=data&&data.D?data:null;if(!q)try{q=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){}
+  engFit();restore(q);engFit();
+  $('eng').innerHTML=Object.keys(ENGS).map(k=>`<option value="${k}">${ENGS[k].n}</option>`).join('')+'<option value="own">My engine</option>';
+  $('vb').innerHTML=Object.keys(BOX).map(k=>`<option value="${k}">${BOX[k].n}</option>`).join('');
+  bind();pickTheme();for(const k in CV){visObs.observe(CV[k].el);sizeObs.observe(CV[k].el);}
+  setP('uM',!U.us);setP('uU',U.us);$('dyU').textContent=uTs();rebuild(false);rivalMenu();
+  for(let i=0;i<3000;i++)step(0.004);TF.c=104;TF.s=84;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){S.paused=true;}
+  sync();carUI();runLaunch();coolSet();load3D();last=performance.now();requestAnimationFrame(frame);
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>snap());
+if(hot&&hot.ready){hot.ready(start);setTimeout(()=>start(null),1500);}else start(hot&&hot.data);
+}
+</script>
+</body>
+</html>

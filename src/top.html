@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Torque Converter Simulator</title>
+<meta name="claude:search" content="Interactive torque converter simulator with a 3D model you can turn and pull apart: cover, lock-up clutch, turbine, stator, impeller and moving fluid. Set engine speed, brake, load and lock-up; size a converter by diameter, blade count and blade angle; draw or paste an engine torque curve to get stall speed and K-factor; compare two converters on a quarter-mile launch with a time slip and rpm datalog; size a transmission cooler from fluid temperatures; and see how the stator multiplies torque.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE   everyday learning tool with an engineer's precision
+   IDEA    a workshop cutaway model that runs: colour-coded parts, red fluid circulating
+   PICTURE the converter itself in 3D, turning, cut open and pulled apart by the viewer
+   COLOUR  white paper / graphite at night; amber impeller, cobalt turbine, teal stator, violet lock-up, red fluid
+   TYPE    Barlow Semi Condensed for titles, labels and figures + Barlow for text
+   LAYOUT  laptop: model left, drive controls and gauges right; phone: title, model, gauges, drive bar fixed at the bottom */
+:root{--bg:#fff;--ink:#16181c;--mute:#5c6370;--line:#dfe2e7;--panel:#f4f5f7;--imp:#c47800;--tur:#1f57d6;--sta:#0b8f7f;--lock:#7a4bd1;--atf:#d4183c;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121417;--ink:#eceef2;--mute:#a2a9b5;--line:#2c3037;--panel:#1b1e23;--imp:#cf8418;--tur:#5b8cff;--sta:#17a893;--lock:#9576ec;--atf:#ff5a72;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121417;--ink:#eceef2;--mute:#a2a9b5;--line:#2c3037;--panel:#1b1e23;--imp:#cf8418;--tur:#5b8cff;--sta:#17a893;--lock:#9576ec;--atf:#ff5a72;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:12px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2,h3,.btn,legend,label,output,select,.tile b,.res b,.phase b,.now b,.slip,.pow b,.sl span,figcaption b{font-family:"Barlow Semi Condensed",Barlow,system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding-left:max(16px,4vw,env(safe-area-inset-left,0px));padding-right:max(16px,4vw,env(safe-area-inset-right,0px))}
+h1{font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700;text-wrap:balance}
+h2{font-size:clamp(25px,2.8vw,32px);line-height:1.1;letter-spacing:-.015em;margin:0 0 8px;font-weight:700;text-wrap:balance}
+h3{font-size:20px;line-height:1.2;margin:0 0 4px;font-weight:700}
+p{margin:0 0 10px}
+section{padding-block:clamp(24px,3.4vw,48px)}
+section+section{border-top:1px solid var(--line)}
+.intro{max-width:74ch;color:var(--mute);margin-bottom:16px}
+.cap{font-size:15px;color:var(--mute);line-height:1.45}
+.fig{position:relative}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+i.d{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:7px;flex:none}
+/* controls */
+.btn{font-weight:600;font-size:15px;line-height:1;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:background .15s,border-color .15s}
+.btn:hover{border-color:var(--mute)}
+.btn:active{transform:translateY(1px)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,.hdl:focus-visible,canvas:focus-visible{outline:2px solid var(--tur);outline-offset:2px}
+.btn[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#bBrake[aria-pressed=true]{background:var(--atf);border-color:var(--atf);color:#fff}
+#bLock[aria-pressed=true]{background:var(--lock);border-color:var(--lock);color:#fff}
+.btn.primary{background:var(--tur);border-color:var(--tur);color:#fff}
+:root[data-theme=dark] .btn.primary{color:#0b1020}
+.btn.sm{min-height:40px;padding:0 12px;font-size:14.5px}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+.seg .btn{border:0;min-height:38px;border-radius:8px;padding:0 12px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:34px;background:transparent;margin:0;cursor:pointer;touch-action:pan-y;--p:30%;--c:var(--ink)}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--c) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--bg);border:3px solid var(--c);margin-top:-10px;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:6px;border-radius:3px;background:var(--c)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--bg);border:3px solid var(--c)}
+select,textarea{font-size:16px;color:var(--ink);background:var(--bg);border:1.5px solid var(--line);border-radius:10px;width:100%}
+select{min-height:44px;padding:0 10px;font-weight:600}
+textarea{padding:10px;font-family:Barlow,system-ui,sans-serif;resize:vertical;min-height:104px}
+.sl{display:grid;grid-template-columns:1fr auto;align-items:baseline;margin-top:2px}
+.sl label,.sl>span{font-size:15px;font-weight:600;color:var(--mute)}
+.sl output{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sl input,.sl select,.sl .seg{grid-column:1/-1;--c:var(--cc,var(--ink))}
+.sl .seg{margin-top:4px}.sl .seg .btn{flex:1}
+/* first screen */
+.head{padding-top:clamp(16px,2.6vw,32px);padding-bottom:12px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
+.head>div:first-child{flex:1 1 420px}
+.lede{font-size:17px;color:var(--mute);max-width:66ch;margin:6px 0 0}
+.sim{padding-top:4px;display:grid;grid-template-columns:minmax(0,1.62fr) minmax(0,1fr);grid-template-areas:'stage drive' 'stage tiles' 'stage pow' 'stage phase';grid-template-rows:auto auto auto 1fr;column-gap:22px;row-gap:12px}
+.stage{grid-area:stage;display:flex;flex-direction:column;gap:8px}
+.drive{grid-area:drive}.tiles{grid-area:tiles}.pow{grid-area:pow}.phase{grid-area:phase}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pull{display:flex;align-items:center;gap:10px;flex:1 1 180px;max-width:290px;font-size:15px;font-weight:600;color:var(--mute);white-space:nowrap}
+.pull input{--c:var(--ink)}
+.bar .end{margin-left:auto;display:flex;gap:8px}
+.hero{flex:1 1 auto;min-height:430px;border-radius:14px;background:radial-gradient(120% 90% at 50% 38%,var(--bg) 0%,var(--panel) 70%);border:1px solid var(--line);overflow:hidden}
+#cHero{cursor:grab}#cHero:active{cursor:grabbing}
+.hint{position:absolute;left:14px;bottom:10px;margin:0;font-size:14px;color:var(--mute);pointer-events:none;transition:opacity .4s}
+.grip{position:absolute;left:0;top:0;padding:0;border:0;background:transparent;cursor:move;touch-action:none;border-radius:8px}
+.grip svg{position:absolute;right:-11px;bottom:-11px;width:28px;height:28px;padding:5px;border-radius:50%;background:var(--bg);border:1.5px solid var(--line);fill:none;stroke:var(--ink);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.grip:hover svg,.grip.on svg{background:var(--ink);stroke:var(--bg);border-color:var(--ink)}.grip:hover,.grip.on{outline:1.5px dashed var(--mute);outline-offset:2px}.grip:focus-visible{outline:2px solid var(--tur);outline-offset:3px}
+.chips{display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.chips span{font-weight:600;color:var(--mute);font-size:15px;flex:none}
+.chips .btn{flex:none}
+.drive{display:grid;gap:8px;padding:12px 14px 14px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.rpm-row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rpm-row label{font-size:17px;font-weight:600}
+.rpm-val{font-family:"Barlow Semi Condensed",sans-serif;font-size:17px;white-space:nowrap}
+.rpm-val b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.lim{font-size:13.5px;line-height:1.2;color:var(--atf);min-height:16px;margin:-8px 0 -4px;text-align:right}
+#rpm{--c:var(--imp);height:40px}
+.ctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.ctl .btn{padding:0 4px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.tile{background:var(--bg);padding:8px 12px 9px}
+.tile span,.tile small{display:block;font-size:13.5px;color:var(--mute);line-height:1.25}
+.tile b{display:block;font-size:24px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile b i{font-style:normal;font-size:14px;font-weight:600;color:var(--mute);margin-left:3px}
+.tile.hot b{color:var(--atf)}
+.pow p{margin:0 0 5px;font-size:15px;line-height:1.3;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px}
+.pow p b{font-weight:700}
+.meter{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);gap:2px}
+.meter i{display:block;height:100%}
+#pwO{background:var(--tur)}#pwH{background:var(--atf)}
+.ck{margin-top:12px}.ck p{margin:-2px 0 0;font-size:15px;line-height:1.35;display:block}.ck p.bad{color:var(--atf)}.ck a{white-space:nowrap}
+.phase{padding:12px 14px;background:var(--panel);border-radius:14px;min-height:128px}
+.phase b{font-size:20px;line-height:1.2;display:flex;align-items:center}
+.phase .step{font-size:13.5px;color:var(--mute)}
+.phase p{margin:4px 0 0;font-size:15.5px;line-height:1.45}
+.tour-btns{display:flex;gap:8px;margin-top:8px}
+[hidden]{display:none!important}
+/* sizing lab */
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.tools>span{font-weight:600;color:var(--mute)}
+.tools .end{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tools select{width:auto;min-height:40px;font-size:15px}
+.tools .end label{font-size:15px;font-weight:600;color:var(--mute)}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;position:sticky;top:12px}
+fieldset{margin:0;border:1px solid var(--line);border-radius:14px;padding:4px 14px 12px}
+fieldset.wide{grid-column:1/-1}
+legend{font-size:17px;font-weight:700;padding:0 6px;margin-left:-6px;display:flex;align-items:center}
+fieldset p{font-size:14.5px;line-height:1.4;color:var(--mute);margin:2px 0 0}
+.big output{font-size:22px}
+.inch{display:flex;justify-content:space-between;font-size:13.5px;color:var(--mute);margin:-4px 2px 4px;line-height:1.2}
+details{border-top:1px solid var(--line);margin-top:10px;padding-top:4px}
+summary{cursor:pointer;font-weight:600;font-size:15px;min-height:36px;display:flex;align-items:center}
+summary::before{content:"+";margin-right:8px;font-weight:700}
+details[open] summary::before{content:"–"}
+details .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.eng2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;align-items:end}.eng2+p{margin-top:6px}
+.res{display:grid;grid-template-columns:1.15fr repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.res div{background:var(--bg);padding:8px 12px}
+.res span,.res small{display:block;font-size:13.5px;color:var(--mute);line-height:1.2}
+.res b{display:block;font-size:23px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}
+.res .key b{font-size:30px;line-height:1.05}
+.stall{height:380px}
+.hdl{position:absolute;width:36px;height:44px;margin:-22px 0 0 -18px;padding:0;border:0;background:transparent;cursor:ns-resize;touch-action:none;border-radius:10px}
+.hdl::after{content:"";position:absolute;left:50%;top:50%;box-sizing:border-box;width:17px;height:17px;margin:-8.5px 0 0 -8.5px;border-radius:50%;background:var(--bg);border:3px solid var(--imp)}
+.hdl:hover::after,.hdl.on::after{background:var(--imp)}
+.fit{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between;margin:10px 0 18px}
+.fit p{flex:1 1 300px;margin:0}
+.cur{height:360px}
+/* launch */
+.lau-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.car{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}
+.car .btnrow{grid-column:1/-1;margin-top:14px}
+.car .btnrow p{font-size:17px;margin:0 0 14px;max-width:62ch}
+.slip{background:var(--panel);border-radius:4px;padding:16px 18px 14px;position:relative;border:1px solid var(--line)}
+.slip table{width:100%;border-collapse:collapse;font-size:17px;font-variant-numeric:tabular-nums}
+.slip th,.slip td{padding:3.5px 0;text-align:right;white-space:nowrap}
+.slip th:first-child,.slip td:first-child{text-align:left;color:var(--mute);font-weight:500;font-size:16px}
+.slip thead th{font-size:15px;line-height:1.2;color:var(--mute);font-weight:600;padding-bottom:8px;white-space:normal;vertical-align:bottom;border-bottom:1.5px dashed var(--line)}
+.slip thead b{display:block;color:var(--ink);font-size:18px}
+.slip .win{font-weight:700}
+.slip .et td{font-size:21px;font-weight:700}
+.slip .sep td{border-top:1.5px dashed var(--line);padding-top:9px}
+.slip .sep0 td{padding-bottom:8px}
+.log{height:340px;margin-top:20px}
+.leg{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:15px;color:var(--mute);margin:8px 0 0}
+.leg span{display:inline-flex;align-items:center}
+.leg i{width:20px;height:0;border-top:3px solid var(--c);margin-right:7px}
+.leg i.dash{border-top-style:dashed}.leg i.box{height:12px;border:0;background:color-mix(in srgb,var(--c) 22%,transparent)}
+/* cooling */
+.cool-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(18px,3vw,36px);align-items:start}
+.lead{font-size:18px;line-height:1.5;max-width:78ch;margin-bottom:18px}
+.coolset{display:grid;gap:10px}
+.coolset .sub{font-size:15px;color:var(--mute);margin:-4px 0 4px;line-height:1.4}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px}
+.heatbar{display:flex;height:18px;border-radius:9px;overflow:hidden;gap:2px;background:var(--line);margin-top:6px}
+.heatbar i{display:block;height:100%}#hA{background:var(--ink)}#hR{background:var(--mute)}#hB{background:color-mix(in srgb,var(--mute) 45%,var(--bg))}#hF{background:var(--atf)}
+.hleg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 20px;font-size:15px;color:var(--mute)}
+.hleg span{display:flex;align-items:center}.hleg b{margin-left:auto;color:var(--ink);font-family:"Barlow Semi Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.coolset .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.ht{height:360px}
+.need{margin-top:12px}
+.need table{width:100%;border-collapse:separate;border-spacing:4px;table-layout:fixed;font-family:"Barlow Semi Condensed",sans-serif}
+.need th{text-align:left;font-weight:600;font-size:16px;line-height:1.2;padding:4px 6px}
+.need thead th{color:var(--mute);font-size:15px;vertical-align:bottom}.need thead th:first-child,.need tbody th{width:22%}
+.need th small,.cell small{display:block;font-size:13.5px;font-weight:500;color:var(--mute);line-height:1.25}
+.need td{padding:0}
+.cell{width:100%;min-height:56px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;text-align:left}
+button.cell{cursor:pointer}button.cell:hover{border-color:var(--mute)}button.cell:focus-visible{outline:2px solid var(--tur);outline-offset:2px}
+.cell b{font-size:21px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cell.ok{background:var(--panel);border-color:var(--mute)}
+.cell.no{border-style:dashed}.cell.no b{color:var(--atf);font-size:18px}
+.need .me th{font-weight:700}
+/* stator */
+.how-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(18px,3vw,36px);align-items:start}
+.cas{height:480px;border-radius:14px;background:var(--panel);overflow:hidden}
+.bal{font-size:16px;margin:0;padding:12px 14px;border-radius:14px;background:var(--panel);line-height:1.5}
+.bal b{font-family:"Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.now b{font-size:22px;display:flex;align-items:center;line-height:1.2;margin-bottom:6px}
+.now p{font-size:16px}
+.clutch{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;margin-top:16px}
+.clu{width:150px;height:150px}
+.clutch p{font-size:15.5px;margin:0;line-height:1.45}
+.ride{margin-top:30px}
+.nose-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:12px}
+figure{margin:0}
+.nz{height:220px;border-radius:14px;background:var(--panel);overflow:hidden}
+figcaption{font-size:15.5px;line-height:1.45;margin-top:10px}
+figcaption b{display:flex;align-items:center;font-size:18px;margin-bottom:2px}
+.foot{padding-block:26px 44px;color:var(--mute);font-size:15px;border-top:1px solid var(--line)}
+.foot h3{color:var(--ink);font-size:18px}
+.foot div{columns:2;column-gap:40px}
+.foot p{break-inside:avoid}
+a{color:inherit;text-underline-offset:2px}
+@media (max-width:1060px){.res{grid-template-columns:repeat(3,minmax(0,1fr))}.res div:nth-child(5){grid-column:span 2}}
+@media (max-width:899px){
+  .sim{grid-template-columns:minmax(0,1fr);grid-template-areas:'stage' 'tiles' 'pow' 'phase';grid-template-rows:none}
+  .hero{min-height:0;height:clamp(270px,62vw,460px);flex:none}
+  .drive{grid-area:auto;position:fixed;left:0;right:0;bottom:0;z-index:30;border-radius:16px 16px 0 0;border-width:1px 0 0;gap:2px;padding:8px max(14px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px rgba(0,0,0,.12)}
+  .rpm-val b{font-size:26px}
+  .lim{position:absolute;top:-22px;right:12px;background:var(--bg);border-radius:6px 6px 0 0;padding:2px 8px;min-height:0}
+  .lim:empty{display:none}
+  body{padding-bottom:146px}
+  .lab-grid,.how-grid,.lau-grid,.cool-grid{grid-template-columns:minmax(0,1fr)}
+  .parts{position:static}
+  .lab-out{display:contents}
+  .lab-grid{display:flex;flex-direction:column;align-items:stretch;gap:14px}
+  .res{position:sticky;top:0;z-index:5;order:-1;margin:0;box-shadow:0 6px 14px rgba(0,0,0,.08)}
+  .fit,.cap{margin-block:0}
+  .foot div{columns:1}
+}
+@media (max-width:600px){
+  .parts,.eng2,.car,.nose-grid{grid-template-columns:minmax(0,1fr)}
+  .res div:nth-child(n+4){display:none}
+  .tile{padding:8px 9px}.tile b{font-size:21px}.tile b i{font-size:12.5px}
+  .res div{padding:7px 9px}.res .key b,.res b{font-size:21px;line-height:1.2}
+  .tools .end{margin-left:0;width:100%}.tools .end select{flex:1 1 200px}
+  .pull{max-width:none}
+  .cas{height:440px}.stall{height:330px}.log{height:300px}.cur{height:340px}
+  .nose{display:grid;grid-template-columns:132px minmax(0,1fr);gap:14px;align-items:center}.nz{height:150px}figcaption{margin:0;font-size:15px}
+  .clutch{grid-template-columns:120px minmax(0,1fr)}.clu{width:120px;height:120px}
+  .slip{padding:14px}.slip table{font-size:16px}.big-only{display:none}
+  .hint{left:auto;right:14px}.ht{height:320px}.lead{font-size:17px}.need table{border-spacing:3px}.need th{font-size:14px;padding:2px}.need thead th{font-size:13.5px}.cell{padding:6px;min-height:52px}.cell b{font-size:18px}.cell.no b{font-size:15px}.cell small,.need th small{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="wrap head">
+  <div>
+    <h1>Torque converter simulator</h1>
+    <p class="lede">Set the engine speed and watch the fluid drive the turbine. Then size a converter for your own engine and launch it.</p>
+  </div>
+  <div class="seg" role="group" aria-label="Units"><button class="btn" id="uM" aria-pressed="true">N·m, kW, kg</button><button class="btn" id="uU" aria-pressed="false">lb·ft, hp, lb</button></div>
+</header>
+
+<section class="wrap sim" id="sim">
+  <div class="stage" id="stage">
+    <div class="bar">
+      <div class="seg" role="group" aria-label="View"><button class="btn" id="v3d" aria-pressed="true">3D model</button><button class="btn" id="vcut" aria-pressed="false">Section</button></div>
+      <label class="pull" id="pullBox" for="pull">Pull apart<input type="range" id="pull" min="0" max="100" step="1" value="85"></label>
+      <div class="end"><button class="btn sm" id="bView" hidden>Reset view</button><button class="btn sm" id="bPause">Pause</button><button class="btn sm primary" id="bTour">Guided tour</button></div>
+    </div>
+    <div class="fig hero"><canvas id="cGL" aria-hidden="true"></canvas><canvas id="cHero" tabindex="0" role="img" aria-label="Animated torque converter. In the 3D view, drag or use the arrow keys to turn it."></canvas><button class="grip" id="grip" type="button" title="Drag to move the cooler" aria-label="Air cooler. Drag or use the arrow keys to move it, double-click to put it back." hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3"/></svg></button><p class="hint" id="hint">Drag to turn it<span class="big-only"><br>Drag the cooler to move it</span></p></div>
+    <div class="chips"><span>Try</span><button class="btn sm" data-s="stall">Stall test</button><button class="btn sm" data-s="pull">Pull away</button><button class="btn sm" data-s="cruise">Cruise</button><button class="btn sm" data-s="lock">Lock-up</button><button class="btn sm" data-s="coast">Lift off</button></div>
+  </div>
+  <div class="drive" id="drive">
+    <div class="rpm-row"><label for="rpm">Engine speed</label><span class="rpm-val"><b id="rpmAct">2,200</b> rpm</span></div>
+    <input type="range" id="rpm" min="700" max="6500" step="10" value="2200">
+    <p class="lim" id="rpmLim"></p>
+    <div class="ctl">
+      <button class="btn" id="bBrake" aria-pressed="false">Brake</button>
+      <button class="btn" id="bLock" aria-pressed="false">Lock-up</button>
+      <button class="btn" id="bLoad" aria-label="Load on the car, press to change"><span id="loadN">Towing</span></button>
+      <button class="btn" id="bSlow" aria-pressed="false">Slow-mo</button>
+    </div>
+  </div>
+  <div class="tiles">
+    <div class="tile"><span>Impeller</span><b id="gNe">0<i>rpm</i></b><small id="gTe"></small></div>
+    <div class="tile"><span>Turbine</span><b id="gNt">0<i>rpm</i></b><small id="gTt"></small></div>
+    <div class="tile"><span>Slip</span><b id="gSl">0%</b><small id="gSr"></small></div>
+    <div class="tile"><span>Torque ratio</span><b id="gTr">×1.00</b><small id="gTm"></small></div>
+    <div class="tile"><span>Stator</span><b id="gSt">Locked</b><small id="gSs"></small></div>
+    <div class="tile" id="tTemp"><span>Fluid</span><b id="gTp">90<i>°C</i></b><small id="gTs">normal</small></div>
+  </div>
+  <div class="pow" id="pow">
+    <p><span id="pwA"></span><span id="pwB"></span></p>
+    <div class="meter" role="img" aria-label="Share of engine power reaching the gearbox"><i id="pwO"></i><i id="pwH"></i></div>
+    <div class="ck"><div class="sl"><label for="ck">Air cooler</label><output id="ock" for="ck"></output><input type="range" id="ck" min="0" max="40" step="1"></div><p><span id="ckN"></span> <a href="#cool">Size it</a></p></div>
+  </div>
+  <div class="phase" id="phase">
+    <b><i class="d" id="phC"></i><span id="phT">Torque multiplication</span></b><span class="step" id="phS"></span>
+    <p id="phD"></p>
+    <div class="tour-btns" id="tourBtns" hidden><button class="btn sm" id="tNext">Next step</button><button class="btn sm" id="tStop">End tour</button></div>
+  </div>
+</section>
+
+<section class="wrap" id="lab">
+  <h2>Size it for your engine</h2>
+  <p class="intro">Stall speed belongs to the engine and the converter together. Change the size and blades, pick or draw a torque curve, and the whole page follows, 3D model included. Blade angles are measured from the flow direction: positive leans with the rotation, negative against it.</p>
+  <div class="tools"><span>Start from</span><button class="btn sm" data-p="stock">Stock</button><button class="btn sm" data-p="tow">Towing</button><button class="btn sm" data-p="street">Street stall</button><button class="btn sm" data-p="high">High stall</button><button class="btn sm" data-p="race">Race 8 in</button>
+    <div class="end"><label for="rival">Compare with</label><select id="rival"></select><button class="btn sm" id="bSave">Save design</button><button class="btn sm" id="bCopy">Copy spec</button></div>
+  </div>
+  <div class="lab-grid">
+    <div class="parts">
+      <fieldset class="wide big"><legend>Diameter</legend>
+        <div class="sl"><label for="D">Converter size</label><output id="oD" for="D"></output><input type="range" id="D" min="200" max="310" step="1"></div>
+        <div class="inch" aria-hidden="true"><span>8 in</span><span>9 in</span><span>10 in</span><span>11 in</span><span>12 in</span></div>
+        <p>The strongest lever. Torque capacity follows diameter to the fifth power, so a slightly smaller converter stalls a lot higher.</p>
+      </fieldset>
+      <fieldset style="--cc:var(--imp)"><legend><i class="d" style="--c:var(--imp)"></i>Impeller</legend>
+        <div class="sl"><label for="Zp">Blades</label><output id="oZp" for="Zp"></output><input type="range" id="Zp" min="12" max="40" step="1"></div>
+        <div class="sl"><label for="ap">Exit angle</label><output id="oap" for="ap"></output><input type="range" id="ap" min="-30" max="30" step="1"></div>
+        <p>Tips leaning back loosen the converter and add some torque multiplication.</p>
+      </fieldset>
+      <fieldset style="--cc:var(--tur)"><legend><i class="d" style="--c:var(--tur)"></i>Turbine</legend>
+        <div class="sl"><label for="Zt">Blades</label><output id="oZt" for="Zt"></output><input type="range" id="Zt" min="12" max="40" step="1"></div>
+        <div class="sl"><label for="at">Exit angle</label><output id="oat" for="at"></output><input type="range" id="at" min="-75" max="-35" step="1"></div>
+        <p>A sharper backward exit throws the fluid back harder: more multiplication.</p>
+      </fieldset>
+      <fieldset class="wide" style="--cc:var(--sta)"><legend><i class="d" style="--c:var(--sta)"></i>Stator</legend>
+        <div class="eng2"><div class="sl"><label for="Zs">Blades</label><output id="oZs" for="Zs"></output><input type="range" id="Zs" min="5" max="25" step="1"></div>
+        <div class="sl"><label for="as">Exit angle</label><output id="oas" for="as"></output><input type="range" id="as" min="10" max="65" step="1"></div></div>
+        <p>More angle multiplies torque more, but stalls higher and slips more at cruise.</p>
+      </fieldset>
+      <fieldset class="wide" style="--cc:var(--imp)"><legend><i class="d" style="--c:var(--imp)"></i>Engine</legend>
+        <div class="eng2"><div class="sl"><label for="eng">Torque curve</label><span></span><select id="eng"></select></div>
+        <div class="sl"><label for="Tpk">Peak torque</label><output id="oTpk" for="Tpk"></output><input type="range" id="Tpk" min="100" max="1200" step="5"></div></div>
+        <p id="engNote"></p>
+        <details id="dyno"><summary>Paste a dyno sheet</summary>
+          <label class="cap" for="dy">One line per point: rpm, then torque in <span id="dyU">N·m</span></label>
+          <textarea id="dy" spellcheck="false" placeholder="2000 310&#10;3000 355&#10;4000 372&#10;5000 360&#10;6000 318"></textarea>
+          <div class="row"><button class="btn sm" id="bDy">Use this curve</button><span class="cap" id="dyMsg" role="status"></span></div>
+        </details>
+      </fieldset>
+    </div>
+    <div class="lab-out">
+      <div class="res" id="res">
+        <div class="key"><span>Stall speed</span><b id="rSt">0</b><small>rpm</small></div>
+        <div><span>Stall ratio</span><b id="rTr">0</b><small>torque out ÷ in</small></div>
+        <div><span>K-factor</span><b id="rK">0</b><small id="rKu"></small></div>
+        <div><span>Coupling point</span><b id="rCp">0</b><small>speed ratio</small></div>
+        <div><span>Efficiency</span><b id="rPe">0</b><small>best point</small></div>
+      </div>
+      <div class="fig stall" id="stallBox"><canvas id="cStall" role="img" aria-label="Engine full-throttle torque against the torque the converter absorbs. They cross at the stall speed."></canvas></div>
+      <div class="fit"><p class="cap" id="stallCap"></p><button class="btn sm" id="bFit">Size it for this engine</button></div>
+      <div class="fig cur"><canvas id="cCur" role="img" aria-label="Torque ratio and efficiency against speed ratio, with the current operating point"></canvas></div>
+      <p class="cap" id="curD"></p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="launch">
+  <h2 id="lauH">Launch it</h2>
+  <p class="intro">Full throttle over a quarter mile, two identical cars, only the converter differs. Shifts happen where the next gear pulls harder, there is no lock-up, and the clock starts after 1 ft of rollout, as on a strip.</p>
+  <div class="lau-grid">
+    <div class="car" style="--cc:var(--ink)">
+      <div class="sl"><label for="vm">Weight with driver</label><output id="ovm" for="vm"></output><input type="range" id="vm" min="700" max="2500" step="10"></div>
+      <div class="sl"><label for="vf">Final drive</label><output id="ovf" for="vf"></output><input type="range" id="vf" min="2.5" max="5.2" step="0.01"></div>
+      <div class="sl"><label for="vd">Tyre diameter</label><output id="ovd" for="vd"></output><input type="range" id="vd" min="22" max="33" step="0.5"></div>
+      <div class="sl"><label for="vr">Launch from</label><output id="ovr" for="vr"></output><input type="range" id="vr" min="800" max="6000" step="50"></div>
+      <div class="sl"><label for="vb">Gearbox</label><span></span><select id="vb"></select></div>
+      <div class="sl"><span id="tyL">Tyres, rear drive</span><span></span><div class="seg" role="group" aria-labelledby="tyL"><button class="btn" data-t="street">Street</button><button class="btn" data-t="radial">Drag radial</button><button class="btn" data-t="slick">Slick</button></div></div>
+      <div class="btnrow"><p id="lauD"></p><button class="btn primary" id="bPlay">Watch this launch in 3D</button></div>
+    </div>
+    <div class="slip" id="slip"></div>
+  </div>
+  <div class="fig log"><canvas id="cLog" role="img" aria-label="Datalog of the launch: engine and turbine rpm against time for both converters"></canvas></div>
+  <div class="leg"><span><i style="--c:var(--imp)"></i>Engine</span><span><i style="--c:var(--tur)"></i>Turbine</span><span><i class="box" style="--c:var(--atf)"></i>Slip, your design</span><span><i class="dash" style="--c:var(--mute)"></i><span id="legR">Compared converter</span></span></div>
+</section>
+
+<section class="wrap" id="cool">
+  <h2>Keep the fluid cool</h2>
+  <p class="lead" id="coolD"></p>
+  <div class="cool-grid">
+    <div class="coolset">
+      <div class="sl big"><label for="cn">Air cooler size</label><output id="ocn" for="cn"></output><input type="range" id="cn" min="0" max="40" step="1"></div>
+      <p class="sub" id="ocs"></p>
+      <div class="two">
+        <div class="sl"><span id="fL">Cooler fan</span><span></span><div class="seg" role="group" aria-labelledby="fL"><button class="btn" id="fOn">On</button><button class="btn" id="fOff">No fan</button></div></div>
+        <div class="sl"><span id="rL">Radiator tank</span><span></span><div class="seg" role="group" aria-labelledby="rL"><button class="btn" id="rOn">In use</button><button class="btn" id="rOff">Bypassed</button></div></div>
+      </div>
+      <div class="sl"><label for="ca">Outside air</label><output id="oca" for="ca"></output><input type="range" id="ca" min="0" max="55" step="1"></div>
+      <div class="heatbar" role="img" aria-label="Where the heat goes"><i id="hA"></i><i id="hR"></i><i id="hB"></i><i id="hF"></i></div>
+      <div class="hleg"><span><i class="d" style="--c:var(--ink)"></i>Air cooler<b id="hAt"></b></span><span><i class="d" style="--c:var(--mute)"></i>Radiator tank<b id="hRt"></b></span><span><i class="d" style="--c:color-mix(in srgb,var(--mute) 45%,var(--bg))"></i>Gearbox case<b id="hBt"></b></span><span><i class="d" style="--c:var(--atf)"></i>Heating the fluid<b id="hFt"></b></span></div>
+      <div class="row"><button class="btn sm" id="bSkip">Skip 5 minutes</button><button class="btn sm" id="bCold">Cool it down</button></div>
+    </div>
+    <div>
+      <div class="fig ht"><canvas id="cHeat" role="img" aria-label="Forecast of fluid temperature with and without the air cooler if nothing changes"></canvas></div>
+      <p class="cap" id="heatD" style="margin-top:8px"></p>
+    </div>
+  </div>
+  <div class="ride">
+    <h3>What size of cooler for which converter?</h3>
+    <p class="cap" id="needC"></p>
+    <div class="need" id="need"></div>
+    <p style="margin:12px 0 6px;font-size:17px" id="needL"></p>
+    <p class="cap" id="needN"></p>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2>How the stator works</h2>
+  <p class="intro">The fluid's loop, cut open and rolled out flat: out of the impeller at the top, through the turbine and the stator, and back into the impeller at the bottom. Every part spins to the right.</p>
+  <div class="how-grid">
+    <div>
+      <div class="fig cas"><canvas id="cCas" role="img" aria-label="Unrolled view of the impeller, turbine and stator blades with fluid moving through them, and the push on each row"></canvas></div>
+    </div>
+    <div>
+      <div class="now" id="now"><b><i class="d" id="howC"></i><span id="howT"></span></b><p id="howD"></p></div>
+      <p class="bal" id="bal"></p>
+      <div class="clutch">
+        <div class="fig clu"><canvas id="cClu" role="img" aria-label="One-way roller clutch in the stator hub"></canvas></div>
+        <p><b>One-way clutch.</b> Rollers sit in ramped pockets between the stator hub and a shaft fixed to the gearbox case. Pushed backward, they wedge tight (red). Pushed forward, they roll free.</p>
+      </div>
+    </div>
+  </div>
+  <div class="ride">
+    <h3>The same moment, seen from each blade</h3>
+    <p class="cap">A blade only feels the fluid's speed relative to itself. Here the camera rides on the blade, so the blade stands still and the fluid comes at it. The black arrow is the total push on the blade. The red patch is the side of its nose that the fluid hits. <span class="big-only">In the small triangle, u is the blade's speed, c the fluid's speed seen from outside, and w the speed the blade feels.</span></p>
+    <div class="nose-grid">
+      <figure class="nose"><div class="fig nz"><canvas id="cN0" role="img" aria-label="Fluid meeting a turbine blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--tur)"></i>Turbine blade</b><span id="nT0"></span></figcaption></figure>
+      <figure class="nose"><div class="fig nz"><canvas id="cN1" role="img" aria-label="Fluid meeting a stator blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--sta)"></i>Stator blade</b><span id="nT1"></span></figcaption></figure>
+      <figure class="nose"><div class="fig nz"><canvas id="cN2" role="img" aria-label="Fluid meeting an impeller blade"></canvas></div><figcaption><b><i class="d" style="--c:var(--imp)"></i>Impeller blade</b><span id="nT2"></span></figcaption></figure>
+    </div>
+    <p class="cap" style="margin-top:14px" id="curveNote"></p>
+  </div>
+</section>
+
+<footer class="wrap foot">
+  <h3>About the model</h3>
+  <div>
+    <p>One-dimensional flow through the impeller, turbine and stator: Euler's turbine equation for each, with losses where the fluid meets the blades at the wrong angle, friction, and blade-count slip. The same kind of equations are used in <a href="https://arxiv.org/pdf/2305.15216">published converter models</a>.</p>
+    <p>Checked against published K-factors in rpm/√lb·ft: at 298 mm it gives 111, and GM's 298 mm converters are <a href="https://gnttype.org/techarea/transmission/converterterm.html">coded 110 to 142</a>. At 273 mm it gives 138, and Chrysler's 10.75 in converter is <a href="https://www.forabodiesonly.com/mopar/posts/1973641206/">quoted at 135</a>.</p>
+    <p>Two rules of thumb come from the trade: stall speed 500 to 700 rpm below the engine's torque peak for a performance build (<a href="https://sonnax.com/tech_resources/86-high-performance-converters-stall-speed-core-selection-and-more">Sonnax</a>), and 5 to 8% slip at the finish line (<a href="https://www.dragzine.com/?p=10640">Dragzine</a>).</p>
+    <p>Cooling follows the fluid from the converter through the radiator tank and the air cooler to the sump. The air cooler is fitted to <a href="https://images.carid.com/hayden/items/pdf/oil-cooler-product-information.pdf">Hayden's ratings</a> for 7 to 28 plates, given with the oil 100 °F hotter than the air; many shops quote bigger numbers for a bigger difference, so compare like with like. Limits: 149 °C <a href="https://miscpartsmanuals2.tpub.com/TM-9-2320-285-24-2/TM-9-2320-285-24-20111.htm">leaving the converter</a>, 121 °C <a href="https://community.goodsam.com/discussions/motorhomesforum-board/allison-transmission-3000/1147812">in the sump</a>, and a normal sump range of <a href="https://www.manualslib.com/manual/2788283/Prevost-H3-41.html?page=292">71 to 93 °C</a>. <a href="https://www.manualslib.com/manual/1584684/Toyota-Camry.html?page=130">Workshop manuals</a> keep a stall test to 5 seconds. Fluid life uses the common rule that it <a href="https://www.motor.com/magazine/pdfs/032003_11.pdf">halves every 20 °F</a>. In the 3D view the cooler is drawn at half its true size.</p>
+    <p>Engine curves, car and tyre grip are simplified examples. Expect the right trends and realistic sizes, not the exact numbers of one car or one converter. The animation runs roughly 100 to 200 times slower than the real thing so the blades stay visible.</p>
+  </div>
+</footer>
